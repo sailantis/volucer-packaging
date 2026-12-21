@@ -16,12 +16,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Trigger OBS rebuilds
-        if: ${{ secrets.OBS_TOKEN != '' }}
         env:
           OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
         run: |
           set -eu
-          for pkg in volucer php-nts php-zts volucer-php-plugin; do
+          if [ -z "${OBS_TOKEN:-}" ]; then
+            echo "OBS_TOKEN is not configured; skipping OBS trigger"
+            exit 0
+          fi
+          for pkg in volucer php-nts php-zts volucer-php-plugin volucer-packaging-scripts; do
             curl -fsS -X POST \
               -H "Authorization: Token $OBS_TOKEN" \
               "https://api.opensuse.org/source/home:sailantis:volucer/$pkg?cmd=rebuild&repository=*"

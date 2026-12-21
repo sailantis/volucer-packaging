@@ -27,6 +27,7 @@ BuildRequires:  php%{php_short}-embed
 
 Requires:       volucer >= %{version}
 Requires:       php%{php_short}-cli
+BuildRequires:  volucer-packaging-scripts
 
 %description
 The Volucer PHP %{php_major} plugin for the %{flavour} threading model.  It installs the
@@ -37,9 +38,10 @@ loadable module, its manifest and (for NTS) the isolated host executable into
 %autosetup -n volucer-php-plugin-%{version}
 
 %build
-export PHP_SDK_PATH=%{_builddir}/php-sdk-%{php_major}
-bash scripts/assemble-distro-sdk.sh --php-config php-config%{php_short} --dest "$PHP_SDK_PATH"
-bash scripts/package-plugin.sh --src "$PWD" --sdk "$PHP_SDK_PATH" \
+bash /usr/share/volucer-packaging/scripts/assemble-distro-sdk.sh \
+    --php-config php-config%{php_short} --dest %{_builddir}/php-sdk-%{php_major}
+bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
+    --sdk %{_builddir}/php-sdk-%{php_major} \
     --out %{buildroot}%{_prefix}/lib/volucer/plugins/php-%{php_major}-%{flavour} \
     --flavour %{flavour}
 

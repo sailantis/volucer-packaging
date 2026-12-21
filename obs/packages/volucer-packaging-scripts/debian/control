@@ -1,0 +1,14 @@
+Source: volucer-packaging-scripts
+Section: devel
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://github.com/sailantis/volucer-packaging
+
+Package: volucer-packaging-scripts
+Architecture: all
+Depends: ${misc:Depends}
+Description: Shared packaging scripts for Volucer PHP plugin builds
+ Scripts used by Volucer's distribution packages to stage a distro PHP SDK and assemble a plugin
+ package.
