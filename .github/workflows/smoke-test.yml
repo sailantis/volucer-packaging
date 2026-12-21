@@ -1,0 +1,46 @@
+name: Smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            arch: amd64
+          - image: debian:13
+            arch: amd64
+          - image: fedora:43
+            arch: amd64
+          - image: opensuse/tumbleweed
+            arch: amd64
+          - image: almalinux:9
+            arch: amd64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install and verify in a container
+        run: |
+          set -eux
+          docker run --rm --platform "linux/${{ matrix.arch }}" \
+            -v "$PWD:/packaging:ro" "${{ matrix.image }}" sh -euxc '
+              if command -v apt-get >/dev/null; then
+                apt-get update && apt-get install -y curl ca-certificates
+              elif command -v dnf >/dev/null; then
+                dnf install -y curl ca-certificates
+              elif command -v zypper >/dev/null; then
+                zypper -n install curl ca-certificates
+              fi
+              curl -fsSL https://github.com/sailantis/volucer/releases/latest/download/install.sh | sh
+              volucer --version
+            '

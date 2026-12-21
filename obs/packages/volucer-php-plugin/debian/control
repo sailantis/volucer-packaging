@@ -1,0 +1,14 @@
+Source: volucer-php-plugin
+Section: web
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13), cargo, rustup, gcc, g++, make, php8.5-cli, php8.5-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/sailantis/volucer-php-plugin
+
+Package: volucer-php8.5-nts
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, volucer (>= @VOLUCER_VERSION@), libphp8.5-embed | php8.5-embed
+Description: Volucer PHP 8.5 plugin (NTS)
+ The Volucer PHP 8.5 NTS plugin: loadable module, manifest and isolated host for embedded_prefork
+ and isolated_host deployments.

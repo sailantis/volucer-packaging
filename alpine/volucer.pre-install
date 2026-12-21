@@ -1,0 +1,8 @@
+#!/bin/sh
+# Create the service user Volucer runs as when it is not root.
+set -e
+addgroup -S volucer 2>/dev/null || true
+adduser -S -D -H -h /var/lib/volucer -s /sbin/nologin -G volucer -g volucer volucer 2>/dev/null || true
+mkdir -p /var/lib/volucer
+chown volucer:volucer /var/lib/volucer
+exit 0

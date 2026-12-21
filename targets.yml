@@ -1,0 +1,71 @@
+# Build matrix for Volucer distribution packages.
+#
+# The matrix is data rather than workflow code so a target can be added or dropped in one place.
+# `php` lists the branches that must be available; the NTS source is `distro` (the distro's own
+# package), `ondrej` (packages.sury.org / ppa:ondrej/php), or `own` (our Ondřej-style OBS NTS
+# package in home:<obs-user>:php). ZTS is always `own` and built in home:<obs-user>:php-zts.
+
+repo:
+  # Base URL for repository configuration packages. Change here when a CDN mirror is added.
+  base_url: "https://download.opensuse.org/repositories/home:/sailantis:volucer"
+  # Optional future mirror, e.g. "https://repo.volucer.dev"
+  mirror_url: ""
+
+obs:
+  instance: "https://build.opensuse.org"
+  # OBS projects. The OBS account is configured in CI secrets, not committed here.
+  projects:
+    volucer: "home:sailantis:volucer"
+    php: "home:sailantis:php"
+    php_zts: "home:sailantis:php-zts"
+
+architectures:
+  - x86_64
+  - aarch64
+
+php_versions:
+  - "8.3"
+  - "8.5"
+
+flavours:
+  - nts
+  - zts
+
+targets:
+  - family: ubuntu
+    releases: ["22.04", "24.04", "26.04"]
+    obs_repository_prefix: "xUbuntu_"
+    nts_source: ondrej
+    zts_source: own
+
+  - family: debian
+    releases: ["12", "13"]
+    obs_repository_prefix: "Debian_"
+    nts_source: ondrej
+    zts_source: own
+
+  - family: fedora
+    releases: ["43", "44"]
+    obs_repository_prefix: "Fedora_"
+    nts_source: distro_or_own
+    zts_source: own
+
+  - family: opensuse
+    releases: ["Leap_16.0", "Leap_16.1", "Tumbleweed"]
+    obs_repository_prefix: ""
+    nts_source: distro_or_own
+    zts_source: own
+
+  - family: el
+    releases: ["9"]
+    obs_repository_prefix: "EL_"
+    nts_source: own
+    zts_source: own
+
+  - family: alpine
+    releases: ["3.23", "edge"]
+    # Built by GitHub Actions (abuild), not OBS: the public OBS Alpine target is x86_64 only.
+    builder: alpine-ci
+    nts_source: distro
+    zts_source: own_optional
+    architectures: [x86_64, aarch64]

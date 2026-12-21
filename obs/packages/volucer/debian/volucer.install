@@ -1,0 +1,2 @@
+target/release/volucer /usr/bin/
+packaging/systemd/volucer.service /usr/lib/systemd/system/

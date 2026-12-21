@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_build:
+	export PHP_SDK_PATH=$(CURDIR)/../php-sdk-8.5
+	bash scripts/assemble-distro-sdk.sh --php-config php-config8.5 --dest "$$PHP_SDK_PATH"
+	bash scripts/package-plugin.sh --src "$$PWD" --sdk "$$PHP_SDK_PATH" \
+	    --out "$$PWD/debian/tmp/usr/lib/volucer/plugins/php-8.5-nts" --flavour nts
+
+override_dh_auto_clean:
+	rm -rf target debian/tmp

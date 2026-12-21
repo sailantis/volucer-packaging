@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Build the Volucer PHP plugin and assemble an installable package directory.
+#
+#   scripts/package-plugin.sh --src <plugin-checkout> --sdk <sdk-dir> --out <out-dir> \
+#       --php-config /usr/bin/php8.5 --flavour zts|nts [--module <path>] [--host <path>] \
+#       [--engine-link /usr/lib/libphp8.5.so] [--ini <name>] [--extension-dir <name>]
+#
+# The package directory is what a distribution package installs under
+# /usr/lib/volucer/plugins/php-<version>-<flavour>/.
+set -euo pipefail
+
+SRC=""
+SDK=${PHP_SDK_PATH:-}
+OUT=""
+PHP_CONFIG=""
+FLAVOUR=""
+MODULE=""
+HOST=""
+ENGINE_LINK=""
+INI=""
+EXT_DIR=""
+
+usage() {
+    echo "usage: $0 --src <dir> --sdk <dir> --out <dir> [--php-config <path>] --flavour zts|nts [--module <path>] [--host <path>] [--engine-link <path>] [--ini <file>] [--extension-dir <dir>]" >&2
+    exit 2
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --src) SRC=$2; shift 2 ;;
+        --sdk) SDK=$2; shift 2 ;;
+        --out) OUT=$2; shift 2 ;;
+        --php-config) PHP_CONFIG=$2; shift 2 ;;
+        --flavour) FLAVOUR=$2; shift 2 ;;
+        --module) MODULE=$2; shift 2 ;;
+        --host) HOST=$2; shift 2 ;;
+        --engine-link) ENGINE_LINK=$2; shift 2 ;;
+        --ini) INI=$2; shift 2 ;;
+        --extension-dir) EXT_DIR=$2; shift 2 ;;
+        -h|--help) usage ;;
+        *) usage ;;
+    esac
+done
+
+[ -n "$SRC" ] && [ -n "$SDK" ] && [ -n "$OUT" ] && [ -n "$FLAVOUR" ] || usage
+case "$FLAVOUR" in zts|nts) ;; *) echo "flavour must be zts or nts" >&2; exit 2 ;; esac
+
+if [ -z "$PHP_CONFIG" ]; then
+    PHP_CONFIG=$(command -v "php-config${PHP_VERSION:-}" 2>/dev/null || command -v php-config || true)
+fi
+if [ -n "$PHP_CONFIG" ] && [ -x "$PHP_CONFIG" ]; then
+    ENGINE_LINK=${ENGINE_LINK:-$("$PHP_CONFIG" --lib-embed 2>/dev/null || true)}
+fi
+
+(
+    cd "$SRC"
+    # The module and the NTS host are built against the same SDK.
+    PHP_SDK_PATH="$SDK" cargo build --release -p volucer-php-module --lib
+    if [ "$FLAVOUR" = nts ]; then
+        PHP_SDK_PATH="$SDK" cargo build --release -p volucer-php-ffi --features "host serve" --bin volucer-php-host
+    fi
+
+    args=("$OUT")
+    [ -n "$MODULE" ] && args+=(--module "$MODULE")
+    [ -n "$HOST" ] && args+=(--host "$HOST")
+    [ -n "$ENGINE_LINK" ] && args+=(--engine-link "$ENGINE_LINK")
+    [ -n "$INI" ] && args+=(--ini "$INI")
+    [ -n "$EXT_DIR" ] && args+=(--extension-dir "$EXT_DIR")
+    args+=(--threading "$FLAVOUR")
+    PHP_SDK_PATH="$SDK" cargo run --release -p volucer-php-module --example package -- "${args[@]}"
+)
+
+echo "plugin package at $OUT"

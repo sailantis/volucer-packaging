@@ -1,0 +1,55 @@
+<!--
+  OBS project metadata for the Volucer repositories.
+
+  Replace <obs-user> with the OBS account that owns the project, and uncomment the Download-on-Demand
+  entries for the external PHP sources. The three OBS projects are:
+
+    home:<obs-user>:php       Ondrej-style NTS PHP 8.3/8.5 (only for targets where the distro has nothing)
+    home:<obs-user>:php-zts   ZTS PHP 8.3/8.5, SAPIs, extensions
+    home:<obs-user>:volucer   the server binary and the plugin packages
+
+  Fedora/openSUSE/EL NTS branches are built in :php. Ubuntu/Debian NTS comes from packages.sury.org
+  via Download-on-Demand; no Remi repository is used.
+-->
+<project name="home:sailantis:volucer">
+  <title>Volucer</title>
+  <description>
+    Volucer application server and its PHP plugin packages for deb and rpm distributions.
+  </description>
+  <person userid="sailantis" role="maintainer"/>
+  <person userid="sailantis" role="bugowner"/>
+
+  <!-- Ubuntu / Debian NTS PHP (Ondrej Sury). -->
+  <repository name="xUbuntu_24.04">
+    <path project="home:sailantis:php-zts" repository="xUbuntu_24.04"/>
+    <path project="home:sailantis:php" repository="xUbuntu_24.04"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="Debian_12">
+    <path project="home:sailantis:php-zts" repository="Debian_12"/>
+    <path project="home:sailantis:php" repository="Debian_12"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+
+  <!-- Fedora / openSUSE / EL NTS PHP built here in Ondrej layout. -->
+  <repository name="Fedora_43">
+    <path project="home:sailantis:php-zts" repository="Fedora_43"/>
+    <path project="home:sailantis:php" repository="Fedora_43"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="openSUSE_Tumbleweed">
+    <path project="home:sailantis:php-zts" repository="openSUSE_Tumbleweed"/>
+    <path project="home:sailantis:php" repository="openSUSE_Tumbleweed"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="EL_9">
+    <path project="home:sailantis:php-zts" repository="EL_9"/>
+    <path project="home:sailantis:php" repository="EL_9"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+</project>

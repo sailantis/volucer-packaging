@@ -1,0 +1,13 @@
+<services>
+  <service name="obs_scm" mode="buildtime">
+    <param name="scm">git</param>
+    <param name="url">https://github.com/sailantis/volucer.git</param>
+    <param name="revision">v@VOLUCER_VERSION@</param>
+  </service>
+  <service name="tar" mode="buildtime"/>
+  <service name="recompress" mode="buildtime">
+    <param name="file">*.tar</param>
+    <param name="compression">gz</param>
+  </service>
+  <service name="set_version" mode="buildtime"/>
+</services>

@@ -1,0 +1,28 @@
+name: Trigger OBS
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trigger OBS rebuilds
+        if: ${{ secrets.OBS_TOKEN != '' }}
+        env:
+          OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+        run: |
+          set -eu
+          for pkg in volucer php-nts php-zts volucer-php-plugin; do
+            curl -fsS -X POST \
+              -H "Authorization: Token $OBS_TOKEN" \
+              "https://api.opensuse.org/source/home:sailantis:volucer/$pkg?cmd=rebuild&repository=*"
+          done

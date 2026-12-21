@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+
+name="volucer"
+description="Volucer application server"
+command="/usr/bin/volucer"
+command_args="serve --config /etc/volucer/volucer.toml"
+command_user="volucer:volucer"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/volucer.log"
+error_log="/var/log/volucer.err"
+
+depend() {
+	need net
+	after firewall
+}
+
+reload() {
+	ebegin "Reloading volucer configuration"
+	kill -HUP "$(cat "$pidfile")"
+	eend $?
+}

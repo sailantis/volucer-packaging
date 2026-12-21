@@ -1,0 +1,14 @@
+Source: volucer
+Section: httpd
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13), cargo, rustup, gcc, g++, make, cmake, nasm, libssl-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/sailantis/volucer
+
+Package: volucer
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, ca-certificates
+Description: Cross-platform application server for PHP, Python, Ruby and more
+ Volucer is a single binary application server: HTTP listener, routing, TLS with ACME,
+ static files, process supervision, and embedded PHP (ZTS) or preforked NTS workers.
