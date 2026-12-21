@@ -1,13 +1,13 @@
 <!--
   OBS project metadata for the Volucer repositories.
 
-  One project, home:sailantis:volucer, with one repository per distribution. Each repository publishes
+  One project, home:sailantis, with one repository per distribution. Each repository publishes
   its own signed APT/DNF tree beside the others:
 
-    https://download.opensuse.org/repositories/home:/sailantis:volucer/xUbuntu_24.04/
-    https://download.opensuse.org/repositories/home:/sailantis:volucer/Fedora_43/
-    https://download.opensuse.org/repositories/home:/sailantis:volucer/openSUSE_Tumbleweed/
-    https://download.opensuse.org/repositories/home:/sailantis:volucer/EL_9/
+    https://download.opensuse.org/repositories/home:/sailantis/xUbuntu_24.04/
+    https://download.opensuse.org/repositories/home:/sailantis/Fedora_43/
+    https://download.opensuse.org/repositories/home:/sailantis/openSUSE_Tumbleweed/
+    https://download.opensuse.org/repositories/home:/sailantis/EL_9/
 
   The distribution projects named in <path> are OBS's build-target definitions (Ubuntu:24.04,
   Debian:13, Fedora:43, openSUSE:Tumbleweed, openSUSE:Leap:16.0, AlmaLinux:9); they are maintained by
@@ -20,7 +20,7 @@
      2. consumed from packages.sury.org once the OBS admins register that repository for the instance.
   No Remi repository is used.
 -->
-<project name="home:sailantis:volucer">
+<project name="home:sailantis">
   <title>Volucer</title>
   <description>
     Volucer application server and its PHP plugin packages (NTS and ZTS) for Ubuntu, Debian,

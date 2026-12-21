@@ -38,11 +38,18 @@ Remi's repository (`/opt/remi/php85`) is not used as a dependency or path model.
 
 ## OBS project and repositories
 
-Everything is built in **one OBS project, `home:sailantis:volucer`** (or the maintainer's own home
-project — see below), with one repository per distribution. A project can hold any number of
-repositories; each publishes its own signed APT/DNF tree under the same project URL, and packages
-in the project can depend on each other (the plugin's PHP build dependencies resolve against the
-`php-zts` packages built here).
+Everything is built in **one OBS project, the maintainer's home project `home:sailantis`**,
+with one repository per distribution. A project can hold any number of repositories; each
+publishes its own signed APT/DNF tree under the same project URL, and packages in the project can
+depend on each other (the plugin's PHP build dependencies resolve against the `php-zts` packages
+built here).
+
+The public OBS instance does not let a regular account create sub-projects (`create_project` on
+`home:<user>:<name>` is refused with "you are not authorized to create this project"); the home
+project itself exists for every account and is the project the build uses. It publishes at
+`https://download.opensuse.org/repositories/home:/sailantis/<repository>/`. Any personal scratch
+package added to the home project publishes alongside the Volucer repositories, so keep it
+Volucer-only or move to a sub-project later if OBS enables sub-project creation for the account.
 
 | Package | Builds | Repositories |
 |---|---|---|
@@ -51,12 +58,6 @@ in the project can depend on each other (the plugin's PHP build dependencies res
 | `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
 | `php-nts` | our Ondřej-layout NTS PHP stack | Fedora, openSUSE, EL (where the distro lacks the branch; Ubuntu/Debian use Ondřej's packages) |
 | `php-zts` | our ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions) | all |
-
-The project can equally be the maintainer's default home project, `home:sailantis`, instead of a
-sub-project. It already exists and works the same way; the only differences are the published URL
-(`.../repositories/home:/sailantis/xUbuntu_24.04/`) and that any personal scratch packages in the
-home project publish alongside the Volucer repositories. A sub-project keeps the two separate and
-lets maintainers or groups be added to it without granting the whole home project.
 
 Ubuntu/Debian NTS PHP comes from `packages.sury.org/php` (or `ppa:ondrej/php`). That is an
 external repository, not an OBS project, and a regular OBS account cannot add a
@@ -68,10 +69,10 @@ No Remi repository is used.
 OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
 
 ```text
-https://download.opensuse.org/repositories/home:/<obs-user>:/volucer/xUbuntu_24.04/
-https://download.opensuse.org/repositories/home:/<obs-user>:/volucer/Fedora_43/
-https://download.opensuse.org/repositories/home:/<obs-user>:/volucer/openSUSE_Tumbleweed/
-https://download.opensuse.org/repositories/home:/<obs-user>:/volucer/EL_9/
+https://download.opensuse.org/repositories/home:/sailantis/xUbuntu_24.04/
+https://download.opensuse.org/repositories/home:/sailantis/Fedora_43/
+https://download.opensuse.org/repositories/home:/sailantis/openSUSE_Tumbleweed/
+https://download.opensuse.org/repositories/home:/sailantis/EL_9/
 ```
 
 A `volucer-release` package (deb/rpm) installs the repository file and GPG keyring pointing at

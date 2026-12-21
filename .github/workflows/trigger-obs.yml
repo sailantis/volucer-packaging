@@ -25,9 +25,9 @@ jobs:
             exit 0
           fi
           # A `rebuild` token is used through /trigger/rebuild, not /source/...?cmd=rebuild.
-          # Everything lives in one project, home:sailantis:volucer, with one repository per
+          # Everything lives in one project, home:sailantis, with one repository per
           # distribution; a package rebuild is requested for every repository.
-          project="home:sailantis:volucer"
+          project="home:sailantis"
           failed=0
           for pkg in volucer volucer-packaging-scripts volucer-php-plugin php-nts php-zts; do
             body=$(mktemp)
