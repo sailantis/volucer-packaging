@@ -30,8 +30,8 @@ prepare() {
 	default_prepare
 	cd "$srcdir/volucer-$pkgver"
 	cargo fetch --locked
-	# The package example reads volucer-module from Volucer's v0.9.0 tag; vendor it for the
-	# offline build.
+	# The package example reads volucer-module from Volucer's v0.10.0-rc.3 tag; vendor it for
+	# the offline build.
 	mkdir -p "$srcdir/volucer-php-plugin-$pkgver/.cargo"
 	chmod +x "$srcdir/volucer-packaging-$pkgver/scripts/"*.sh 2>/dev/null || true
 }
