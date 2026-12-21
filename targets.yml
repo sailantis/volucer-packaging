@@ -1,9 +1,12 @@
 # Build matrix for Volucer distribution packages.
 #
 # The matrix is data rather than workflow code so a target can be added or dropped in one place.
-# `php` lists the branches that must be available; the NTS source is `distro` (the distro's own
-# package), `ondrej` (packages.sury.org / ppa:ondrej/php), or `own` (our Ondřej-style OBS NTS
-# package in home:<obs-user>:php). ZTS is always `own` and built in home:<obs-user>:php-zts.
+# Everything builds in one OBS project, home:sailantis:volucer, with one repository per distribution;
+# each repository publishes its own signed APT/DNF tree under that project's download URL.
+#
+# NTS is the distribution's own PHP where it ships the required branch, packages.sury.org/php where it
+# does not (Ubuntu/Debian), and our own Ondrej-layout NTS packages built in this project everywhere
+# else (Fedora, openSUSE, EL). ZTS is always our own php*-zts stack built in the same project.
 
 repo:
   # Base URL for repository configuration packages. Change here when a CDN mirror is added.
@@ -13,11 +16,15 @@ repo:
 
 obs:
   instance: "https://build.opensuse.org"
-  # OBS projects. The OBS account is configured in CI secrets, not committed here.
-  projects:
-    volucer: "home:sailantis:volucer"
-    php: "home:sailantis:php"
-    php_zts: "home:sailantis:php-zts"
+  # Single project; the OBS account is configured in CI secrets, not committed here.
+  project: "home:sailantis:volucer"
+  # Packages triggered on push/tag (all live in the project above).
+  packages:
+    - volucer
+    - volucer-packaging-scripts
+    - volucer-php-plugin
+    - php-nts
+    - php-zts
 
 architectures:
   - x86_64

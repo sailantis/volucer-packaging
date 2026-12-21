@@ -25,27 +25,22 @@ jobs:
             exit 0
           fi
           # A `rebuild` token is used through /trigger/rebuild, not /source/...?cmd=rebuild.
-          # Each package lives in the OBS project that owns its source: the server and plugin in
-          # :volucer, the PHP stacks in :php (NTS) and :php-zts (ZTS).
+          # Everything lives in one project, home:sailantis:volucer, with one repository per
+          # distribution; a package rebuild is requested for every repository.
+          project="home:sailantis:volucer"
           failed=0
-          for entry in \
-            "home:sailantis:volucer volucer" \
-            "home:sailantis:volucer volucer-php-plugin" \
-            "home:sailantis:volucer volucer-packaging-scripts" \
-            "home:sailantis:php php-nts" \
-            "home:sailantis:php-zts php-zts"; do
-            set -- $entry
+          for pkg in volucer volucer-packaging-scripts volucer-php-plugin php-nts php-zts; do
             body=$(mktemp)
             code=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
               -H "Authorization: Token $OBS_TOKEN" \
-              "https://api.opensuse.org/trigger/rebuild?project=$1&package=$2")
+              "https://api.opensuse.org/trigger/rebuild?project=${project}&package=${pkg}")
             if [ "$code" != "200" ]; then
-              echo "trigger failed for $1/$2 (HTTP $code):"
+              echo "trigger failed for ${project}/${pkg} (HTTP $code):"
               cat "$body"
               echo
               failed=1
             else
-              echo "triggered $1/$2"
+              echo "triggered ${project}/${pkg}"
             fi
           done
           exit "$failed"

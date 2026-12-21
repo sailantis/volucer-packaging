@@ -1,54 +1,95 @@
 <!--
   OBS project metadata for the Volucer repositories.
 
-  Replace <obs-user> with the OBS account that owns the project, and uncomment the Download-on-Demand
-  entries for the external PHP sources. The three OBS projects are:
+  One project, home:sailantis:volucer, with one repository per distribution. Each repository publishes
+  its own signed APT/DNF tree beside the others:
 
-    home:<obs-user>:php       Ondrej-style NTS PHP 8.3/8.5 (only for targets where the distro has nothing)
-    home:<obs-user>:php-zts   ZTS PHP 8.3/8.5, SAPIs, extensions
-    home:<obs-user>:volucer   the server binary and the plugin packages
+    https://download.opensuse.org/repositories/home:/sailantis:volucer/xUbuntu_24.04/
+    https://download.opensuse.org/repositories/home:/sailantis:volucer/Fedora_43/
+    https://download.opensuse.org/repositories/home:/sailantis:volucer/openSUSE_Tumbleweed/
+    https://download.opensuse.org/repositories/home:/sailantis:volucer/EL_9/
 
-  Fedora/openSUSE/EL NTS branches are built in :php. Ubuntu/Debian NTS comes from packages.sury.org
-  via Download-on-Demand; no Remi repository is used.
+  The distribution projects named in <path> are OBS's build-target definitions (Ubuntu:24.04,
+  Debian:13, Fedora:43, openSUSE:Tumbleweed, openSUSE:Leap:16.0, AlmaLinux:9); they are maintained by
+  the distributions and are not owned by this project.
+
+  Ubuntu/Debian NTS PHP (packages.sury.org/php / ppa:ondrej/php) is an external repository, not an OBS
+  project. A regular OBS account cannot add a Download-on-Demand repository to a project (OBS requires
+  admin rights for <download> metadata), so the Ubuntu/Debian NTS branch is either
+     1. built here as our own Ondrej-layout php8.5 NTS packages (obs/packages/php-nts), or
+     2. consumed from packages.sury.org once the OBS admins register that repository for the instance.
+  No Remi repository is used.
 -->
 <project name="home:sailantis:volucer">
   <title>Volucer</title>
   <description>
-    Volucer application server and its PHP plugin packages for deb and rpm distributions.
+    Volucer application server and its PHP plugin packages (NTS and ZTS) for Ubuntu, Debian,
+    Fedora, openSUSE and EL (AlmaLinux/Rocky 9), amd64 and arm64.
   </description>
   <person userid="sailantis" role="maintainer"/>
   <person userid="sailantis" role="bugowner"/>
 
-  <!-- Ubuntu / Debian NTS PHP (Ondrej Sury). -->
-  <repository name="xUbuntu_24.04">
-    <path project="home:sailantis:php-zts" repository="xUbuntu_24.04"/>
-    <path project="home:sailantis:php" repository="xUbuntu_24.04"/>
+  <!-- Ubuntu (NTS from packages.sury.org or our own php-nts). -->
+  <repository name="xUbuntu_22.04">
+    <path project="Ubuntu:22.04" repository="universe"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
-  <repository name="Debian_12">
-    <path project="home:sailantis:php-zts" repository="Debian_12"/>
-    <path project="home:sailantis:php" repository="Debian_12"/>
+  <repository name="xUbuntu_24.04">
+    <path project="Ubuntu:24.04" repository="universe"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="xUbuntu_26.04">
+    <path project="Ubuntu:26.04" repository="universe"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
 
-  <!-- Fedora / openSUSE / EL NTS PHP built here in Ondrej layout. -->
+  <!-- Debian. -->
+  <repository name="Debian_12">
+    <path project="Debian:12" repository="standard"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="Debian_13">
+    <path project="Debian:13" repository="standard"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+
+  <!-- Fedora. -->
   <repository name="Fedora_43">
-    <path project="home:sailantis:php-zts" repository="Fedora_43"/>
-    <path project="home:sailantis:php" repository="Fedora_43"/>
+    <path project="Fedora:43" repository="standard"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="Fedora_44">
+    <path project="Fedora:44" repository="standard"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+
+  <!-- openSUSE Leap and Tumbleweed. openSUSE:Tumbleweed/standard carries both x86_64 and aarch64. -->
+  <repository name="openSUSE_Leap_16.0">
+    <path project="openSUSE:Leap:16.0" repository="standard"/>
+    <arch>x86_64</arch>
+    <arch>aarch64</arch>
+  </repository>
+  <repository name="openSUSE_Leap_16.1">
+    <path project="openSUSE:Leap:16.1" repository="standard"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
   <repository name="openSUSE_Tumbleweed">
-    <path project="home:sailantis:php-zts" repository="openSUSE_Tumbleweed"/>
-    <path project="home:sailantis:php" repository="openSUSE_Tumbleweed"/>
+    <path project="openSUSE:Tumbleweed" repository="standard"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
+
+  <!-- EL 9 (AlmaLinux 9 is binary-compatible with Rocky 9). -->
   <repository name="EL_9">
-    <path project="home:sailantis:php-zts" repository="EL_9"/>
-    <path project="home:sailantis:php" repository="EL_9"/>
+    <path project="AlmaLinux:9" repository="standard"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>

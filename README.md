@@ -36,7 +36,34 @@ ZTS is the same structure with a `-zts` suffix (`/etc/php/8.5-zts/...`, `php8.5-
 
 Remi's repository (`/opt/remi/php85`) is not used as a dependency or path model.
 
-## Repositories and URLs
+## OBS project and repositories
+
+Everything is built in **one OBS project, `home:sailantis:volucer`** (or the maintainer's own home
+project — see below), with one repository per distribution. A project can hold any number of
+repositories; each publishes its own signed APT/DNF tree under the same project URL, and packages
+in the project can depend on each other (the plugin's PHP build dependencies resolve against the
+`php-zts` packages built here).
+
+| Package | Builds | Repositories |
+|---|---|---|
+| `volucer` | server binary | all |
+| `volucer-packaging-scripts` | shared scripts | all |
+| `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
+| `php-nts` | our Ondřej-layout NTS PHP stack | Fedora, openSUSE, EL (where the distro lacks the branch; Ubuntu/Debian use Ondřej's packages) |
+| `php-zts` | our ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions) | all |
+
+The project can equally be the maintainer's default home project, `home:sailantis`, instead of a
+sub-project. It already exists and works the same way; the only differences are the published URL
+(`.../repositories/home:/sailantis/xUbuntu_24.04/`) and that any personal scratch packages in the
+home project publish alongside the Volucer repositories. A sub-project keeps the two separate and
+lets maintainers or groups be added to it without granting the whole home project.
+
+Ubuntu/Debian NTS PHP comes from `packages.sury.org/php` (or `ppa:ondrej/php`). That is an
+external repository, not an OBS project, and a regular OBS account cannot add a
+Download-on-Demand repository to its project (OBS requires admin rights for `<download>`
+metadata). The Ubuntu/Debian NTS branch is therefore either built here as our own `php-nts`
+packages or consumed from `packages.sury.org` once the OBS admins register it for the instance.
+No Remi repository is used.
 
 OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
 
@@ -68,7 +95,7 @@ obs/
     volucer/                        server package: spec, debian/, systemd unit
     php-nts/                        Ondřej-style NTS PHP for targets without an upstream source
     php-zts/                        ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions)
-    volucer-php-plugin/             plugin package built against NTS or ZTS PHP
+    volucer-php-plugin/             plugin package built against NTS or ZTS PHP (per flavour/PHP branch)
 alpine/
   APKBUILD                          volucer, volucer-php85-nts and optional php85-zts
 .github/workflows/
