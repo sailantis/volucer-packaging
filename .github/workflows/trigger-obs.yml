@@ -27,6 +27,7 @@ jobs:
           # A `rebuild` token is used through /trigger/rebuild, not /source/...?cmd=rebuild.
           # Each package lives in the OBS project that owns its source: the server and plugin in
           # :volucer, the PHP stacks in :php (NTS) and :php-zts (ZTS).
+          failed=0
           for entry in \
             "home:sailantis:volucer volucer" \
             "home:sailantis:volucer volucer-php-plugin" \
@@ -34,7 +35,17 @@ jobs:
             "home:sailantis:php php-nts" \
             "home:sailantis:php-zts php-zts"; do
             set -- $entry
-            curl -fsS -X POST \
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
               -H "Authorization: Token $OBS_TOKEN" \
-              "https://api.opensuse.org/trigger/rebuild?project=$1&package=$2"
+              "https://api.opensuse.org/trigger/rebuild?project=$1&package=$2")
+            if [ "$code" != "200" ]; then
+              echo "trigger failed for $1/$2 (HTTP $code):"
+              cat "$body"
+              echo
+              failed=1
+            else
+              echo "triggered $1/$2"
+            fi
           done
+          exit "$failed"
