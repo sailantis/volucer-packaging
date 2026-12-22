@@ -1,0 +1,12 @@
+# The toolchain is shipped exactly as rust-lang.org builds it: the binaries and static
+# libraries are prebuilt and already stripped, and nothing on the default search path
+# links against these libraries (the compiler binaries carry RPATH $ORIGIN/../lib).
+addFilter("static-library-without-debuginfo")
+addFilter("devel-file-in-non-devel-package")
+addFilter("shared-library-not-executable")
+addFilter("missing-hash-section")
+addFilter("library-without-ldconfig-postin")
+addFilter("library-without-ldconfig-postun")
+addFilter("unstripped-binary-or-object")
+addFilter("files-duplicated-waste")
+addFilter("files-duplicate")

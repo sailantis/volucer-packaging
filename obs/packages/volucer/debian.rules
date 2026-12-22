@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@true
+
+override_dh_auto_build:
+	set -e; \
+	mkdir -p .cargo; \
+	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor"\n' > .cargo/config.toml; \
+	tar -xzf ../SOURCES/vendor.tar.gz; \
+	PATH=/usr/lib/rust-1.99.1/bin:$$PATH CARGO_HOME=$(CURDIR)/.cargo-home CARGO_NET_OFFLINE=true \
+	    cargo build --release --locked -p volucer --features http3
+
+override_dh_auto_install:
+	install -Dm755 target/release/volucer debian/volucer/usr/bin/volucer
+	install -Dm644 packaging/systemd/volucer.service debian/volucer/usr/lib/systemd/system/volucer.service
+	sed -i 's#/usr/local/bin/volucer#/usr/bin/volucer#g' debian/volucer/usr/lib/systemd/system/volucer.service
+	install -d debian/volucer/etc/volucer debian/volucer/usr/lib/volucer/plugins
+
+override_dh_auto_clean:
+	rm -rf target .cargo-home .cargo vendor
+
+override_dh_makeshlibs:
+	@true
+
+override_dh_strip:
+	@true

@@ -1,4 +1,4 @@
-volucer-packaging-scripts (@VOLUCER_VERSION@-1) unstable; urgency=medium
+volucer-packaging-scripts (0.10.0~rc.3-1) unstable; urgency=medium
 
   * Initial package.
 

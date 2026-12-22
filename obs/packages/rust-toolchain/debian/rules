@@ -1,0 +1,44 @@
+#!/usr/bin/make -f
+export DH_VERBOSE=1
+
+RT_VERSION := 1.99.1
+RT_TRIPLE  := $(shell dpkg-architecture -qDEB_HOST_ARCH | sed -e 's/^amd64$$/x86_64/' -e 's/^arm64$$/aarch64/')-unknown-linux-gnu
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	rm -rf .rt-work
+
+override_dh_auto_test:
+	@true
+
+override_dh_auto_configure:
+	@true
+
+override_dh_auto_build:
+	@true
+
+override_dh_auto_install:
+	set -e; \
+	work=$(CURDIR)/.rt-work; \
+	rm -rf "$$work"; mkdir -p "$$work"; \
+	for n in rustc cargo rust-std; do \
+	    mkdir -p "$$work/$$n"; \
+	    tar -xJf "$$n-$(RT_VERSION)-$(RT_TRIPLE).tar.xz" -C "$$work/$$n" --strip-components=1; \
+	    bash "$$work/$$n/install.sh" --destdir="$(CURDIR)/debian/rust-toolchain" --prefix=/usr/lib/rust-$(RT_VERSION) --disable-ldconfig; \
+	done; \
+	rm -f "$(CURDIR)/debian/rust-toolchain/usr/lib/rust-$(RT_VERSION)/lib/rustlib/install.log" \
+	      "$(CURDIR)/debian/rust-toolchain/usr/lib/rust-$(RT_VERSION)/lib/rustlib"/manifest-* \
+	      "$(CURDIR)/debian/rust-toolchain/usr/lib/rust-$(RT_VERSION)/lib/rustlib/uninstall.sh"
+
+override_dh_strip:
+	@true
+override_dh_dwz:
+	@true
+override_dh_strip_nondeterminism:
+	@true
+override_dh_shlibdeps:
+	@true
+override_dh_makeshlibs:
+	@true

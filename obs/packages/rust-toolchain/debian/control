@@ -1,0 +1,14 @@
+Source: rust-toolchain
+Section: devel
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://www.rust-lang.org/
+
+Package: rust-toolchain
+Architecture: amd64 arm64
+Depends: libc6, libgcc-s1, zlib1g
+Description: Rust 1.99.1 toolchain for building Volucer
+ The official static Rust toolchain (rustc, cargo and the standard library) installed under
+ /usr/lib/rust-1.99.1. Nothing is placed on the default PATH.

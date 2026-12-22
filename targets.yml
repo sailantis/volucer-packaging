@@ -20,6 +20,7 @@ obs:
   project: "home:sailantis"
   # Packages triggered on push/tag (all live in the project above).
   packages:
+    - rust-toolchain
     - volucer
     - volucer-packaging-scripts
     - volucer-php-plugin

@@ -1,0 +1,2 @@
+tar-ignore = *.tar.xz
+tar-ignore = .rt-work
