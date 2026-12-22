@@ -64,6 +64,16 @@ targets:
     nts_source: distro_or_own
     zts_source: own
 
+  # SLES 16.0/16.1 are built from the same SLFO base distribution as openSUSE Leap 16.0/16.1
+  # (SUSE:SLFO:1.2 for 16.0, SUSE:SLFO:1.3 for 16.1), so the packages are compiled against the
+  # exact glibc and libraries the SUSE distribution ships. The repositories are separate so that
+  # registered SLES systems point at a SUSE-branded path.
+  - family: sles
+    releases: ["16.0", "16.1"]
+    obs_repository_prefix: "SLE_"
+    nts_source: distro_or_own
+    zts_source: own
+
   - family: el
     releases: ["9"]
     obs_repository_prefix: "EL_"

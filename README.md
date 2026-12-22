@@ -6,7 +6,7 @@ Distribution packaging for [Volucer](https://github.com/sailantis/volucer) and i
 This repository is the single home for:
 
 - Open Build Service recipes for deb and rpm distributions (Ubuntu, Debian, Fedora, openSUSE,
-  AlmaLinux/Rocky);
+  SLES 16, AlmaLinux/Rocky);
 - Alpine `APKBUILD` recipes and the GitHub Actions workflow that builds APKs for `x86_64` and
   `aarch64`;
 - shared packaging scripts and the target matrix (`targets.yml`);
@@ -27,6 +27,7 @@ Surý's layout; and always build the ZTS flavour ourselves.**
 | Debian | `packages.sury.org/php` | our `php8.5-zts-*` packages |
 | Fedora | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
 | openSUSE | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
+| SLES 16.0/16.1 | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
 | EL (AlmaLinux/Rocky 9) | our `php8.5-*` NTS packages | our `php8.5-zts-*` packages |
 | Alpine | Alpine `php85`/`php83` (native layout) | optional `php85-zts` APK |
 
@@ -51,13 +52,22 @@ project itself exists for every account and is the project the build uses. It pu
 package added to the home project publishes alongside the Volucer repositories, so keep it
 Volucer-only or move to a sub-project later if OBS enables sub-project creation for the account.
 
+The `SLE_16.0` and `SLE_16.1` repositories exist alongside `openSUSE_Leap_16.0/16.1` so SLES 16
+systems get a SUSE-branded repository path. SLES 16.0/16.1 and openSUSE Leap 16.0/16.1 are all
+built from the same SLFO base distribution (`SUSE:SLFO:1.2` is the SLES 16.0 base, `SUSE:SLFO:1.3`
+the SLES 16.1 base), and the SLE repositories build against those base projects directly, so the
+packages link the same glibc (2.40) and libraries a SLES 16 machine has. SLES 15 is not targeted:
+the public `SUSE:SLE-15-SP*` projects are currently unresolvable as build paths and PHP 8.5 has
+moved to the 16 generation. There is no `SUSE:SLE-16.0:GA` OBS project — the SLFO projects are
+the SLE 16 base.
+
 | Package | Builds | Repositories |
 |---|---|---|
 | `rust-toolchain` | Rust 1.99.1 toolchain (all distro Rust is below the 1.88 MSRV) | all |
 | `volucer` | server binary | all |
 | `volucer-packaging-scripts` | shared scripts | all |
 | `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
-| `php-nts` | our Ondřej-layout NTS PHP stack | Fedora, openSUSE, EL (where the distro lacks the branch; Ubuntu/Debian use Ondřej's packages) |
+| `php-nts` | our Ondřej-layout NTS PHP stack | Fedora, openSUSE, SLES 16, EL (where the distro lacks the branch; Ubuntu/Debian use Ondřej's packages) |
 | `php-zts` | our ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions) | all |
 
 Ubuntu/Debian NTS PHP comes from `packages.sury.org/php` (or `ppa:ondrej/php`). That is an
@@ -73,6 +83,7 @@ OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
 https://download.opensuse.org/repositories/home:/sailantis/xUbuntu_24.04/
 https://download.opensuse.org/repositories/home:/sailantis/Fedora_43/
 https://download.opensuse.org/repositories/home:/sailantis/openSUSE_Tumbleweed/
+https://download.opensuse.org/repositories/home:/sailantis/SLE_16.1/
 https://download.opensuse.org/repositories/home:/sailantis/EL_9/
 ```
 
