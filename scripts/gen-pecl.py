@@ -143,7 +143,7 @@ def gen_multibuild():
     out = ['<multibuild>\n']
     for f, _, _, _ in FLAVORS:
         out.append('  <flavor>%s</flavor>\n' % f)
-    out.append('  <buildemptyflavor>false</buildemptyflavor>\n</multibuild>\n')
+    out.append('</multibuild>\n')
     return ''.join(out)
 
 

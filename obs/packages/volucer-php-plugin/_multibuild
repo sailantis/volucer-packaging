@@ -3,5 +3,4 @@
   <flavor>8.5-zts</flavor>
   <flavor>8.3-nts</flavor>
   <flavor>8.3-zts</flavor>
-  <buildemptyflavor>false</buildemptyflavor>
 </multibuild>
