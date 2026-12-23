@@ -24,8 +24,7 @@ obs:
     - volucer
     - volucer-packaging-scripts
     - volucer-php-plugin
-    - php-nts
-    - php-zts
+    - php
 
 architectures:
   - x86_64

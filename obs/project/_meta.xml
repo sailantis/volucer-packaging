@@ -109,9 +109,13 @@
     <arch>aarch64</arch>
   </repository>
 
-  <!-- EL 9 (AlmaLinux 9 is binary-compatible with Rocky 9). -->
+  <!-- EL 9 (AlmaLinux 9 is binary-compatible with Rocky 9). AlmaLinux:9 standard already
+       stacks baseos, appstream, CRB, extras and ha. The PHP stack needs a few build-time
+       libraries that only EPEL 9 carries on EL (re2c, libargon2-devel, libsodium-devel,
+       libtidy-devel, freetds-devel, firebird-devel). -->
   <repository name="EL_9">
     <path project="AlmaLinux:9" repository="standard"/>
+    <path project="Fedora:EPEL:9" repository="standard"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
