@@ -1,0 +1,13 @@
+<services>
+  <service name="tar_scm">
+    <param name="scm">git</param>
+    <param name="url">https://github.com/sailantis/volucer-php-plugin.git</param>
+    <param name="revision">v0.10.0-rc.3</param>
+    <param name="version">0.10.0~rc.3</param>
+    <param name="filename">volucer-php-plugin</param>
+  </service>
+  <service name="recompress">
+    <param name="file">*.tar</param>
+    <param name="compression">gz</param>
+  </service>
+</services>

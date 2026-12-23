@@ -54,7 +54,11 @@ if [ -n "$embed" ] && [ -e "$embed" ]; then
     engine=$embed
 else
     major_minor=$("$PHP_CONFIG" --version 2>/dev/null | cut -d. -f1-2 | tr -d . || true)
-    for candidate in libphp.so libphp.a "libphp${major_minor}.so" libphp.so.1; do
+    api=$("$PHP_CONFIG" --phpapi 2>/dev/null || true)
+    zts_suffix=
+    case "$api" in *-zts) zts_suffix=-zts ;; esac
+    for candidate in libphp.so libphp.a "libphp${major_minor}${zts_suffix}.so" \
+                     "libphp${major_minor}.so" libphp.so.1; do
         if [ -e "$lib_dir/$candidate" ]; then
             engine=$lib_dir/$candidate
             break

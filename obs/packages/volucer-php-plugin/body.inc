@@ -1,0 +1,67 @@
+# Shared RPM spec body for the Volucer PHP plugin packages.
+#
+# The including <flavor>.spec defines:
+#   php_fullver   8.5, 8.5-zts, 8.3, 8.3-zts   (package suffix and PHP config dir)
+#   php_ver       8.5 / 8.3
+#   flavour       nts / zts
+#
+# Builds against the PHP stack from this project (php<v>[-zts]-devel for php-config/phpize and
+# libphp<v>[-zts]-embed for the shared engine the module links). The package directory is
+# /usr/lib/volucer/plugins/php-<flavor>/ with plugin.toml, volucer_php.so, libphp.so (symlink to
+# the shared engine) and, for NTS, volucer-php-host.
+
+%global php_major %{php_ver}
+
+Name:           volucer-php%{php_fullver}
+Version:        0.10.0~rc.3
+Release:        1%{?dist}
+Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
+
+License:        MIT
+URL:            https://github.com/sailantis/volucer-php-plugin
+Source0:        volucer-php-plugin-%{version}.tar.gz
+Source1:        vendor.tar.gz
+
+BuildRequires:  rust-toolchain
+BuildRequires:  gcc gcc-c++ make
+BuildRequires:  php%{php_fullver}-devel
+BuildRequires:  libphp%{php_fullver}-embed
+BuildRequires:  volucer-packaging-scripts
+
+Requires:       volucer >= %{version}
+Requires:       php%{php_fullver}-common
+
+%description
+The Volucer PHP %{php_ver} plugin for the %{flavour} threading model. It installs the
+loadable module, its manifest and (for NTS) the isolated host executable into
+%{_prefix}/lib/volucer/plugins/php-%{php_fullver}.
+
+%prep
+%autosetup -n volucer-php-plugin-%{version} -a1
+mkdir -p .cargo
+cat > .cargo/config.toml <<'CFG'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+CFG
+
+%build
+export PATH=/usr/lib/rust-1.99.1/bin:$PATH
+export CARGO_HOME=%{_builddir}/cargo-home
+export CARGO_NET_OFFLINE=true
+bash /usr/share/volucer-packaging/scripts/assemble-distro-sdk.sh \
+    --php-config %{_bindir}/php-config%{php_fullver} --dest %{_builddir}/php-sdk-%{php_fullver}
+bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
+    --sdk %{_builddir}/php-sdk-%{php_fullver} \
+    --out %{buildroot}%{_prefix}/lib/volucer/plugins/php-%{php_fullver} \
+    --php-config %{_bindir}/php-config%{php_fullver} \
+    --flavour %{flavour}
+
+%files
+%{_prefix}/lib/volucer/plugins/php-%{php_fullver}
+
+%changelog
+* Mon Dec 21 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-1
+- Initial package

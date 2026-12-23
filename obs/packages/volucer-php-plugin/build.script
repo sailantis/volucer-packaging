@@ -1,0 +1,36 @@
+# OBS deb recipe for the Volucer PHP plugin package: OBS sources this file after
+# `dpkg-source -x` and runs it instead of a plain dpkg-buildpackage. It must
+# end in dpkg-buildpackage; OBS appends its own options (e.g. --host-type) via
+# "$@".
+#
+# The multibuild flavor (8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts) is not visible here, but
+# ../SOURCES.DEB/*.dsc is debtransform's output for this very flavor, so its Source field
+# carries it (volucer-php-plugin-<flavor>).
+
+set -e
+
+dsc=
+for f in ../SOURCES.DEB/*.dsc; do dsc="$f"; done
+test -n "$dsc" || { echo "build.script: no .dsc in ../SOURCES.DEB" >&2; exit 1; }
+
+src=$(sed -n 's/^Source: //p' "$dsc")
+case "$src" in
+  volucer-php-plugin-8.5-nts) flavor=8.5-nts; phpver=8.5;   flavour=nts ;;
+  volucer-php-plugin-8.5-zts) flavor=8.5-zts; phpver=8.5-zts; flavour=zts ;;
+  volucer-php-plugin-8.3-nts) flavor=8.3-nts; phpver=8.3;   flavour=nts ;;
+  volucer-php-plugin-8.3-zts) flavor=8.3-zts; phpver=8.3-zts; flavour=zts ;;
+  *) echo "build.script: unknown source package $src" >&2; exit 1 ;;
+esac
+echo "build.script: flavor $flavor (php $phpver, $flavour, $dsc)"
+
+# The debian/control and debian/rules templates are shared by the four flavors.
+sed -i \
+  -e "s|@FLAVOR@|$flavor|g" \
+  -e "s|@PHPVER@|$phpver|g" \
+  -e "s|@FLAVOUR@|$flavour|g" \
+  -e "s|@VOLUCER_VERSION@|0.10.0~rc.3|g" \
+  debian/control debian/rules debian/changelog
+
+sed -i "s|^volucer-php-plugin (|volucer-php-plugin-$flavor (|" debian/changelog
+
+exec dpkg-buildpackage -us -uc "$@"

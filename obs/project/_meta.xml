@@ -17,12 +17,14 @@
   are built from, so the SLE_* repositories compile against the exact glibc and libraries of the
   SUSE distribution rather than a rebuild of it.
 
-  Ubuntu/Debian NTS PHP (packages.sury.org/php / ppa:ondrej/php) is an external repository, not an OBS
-  project. A regular OBS account cannot add a Download-on-Demand repository to a project (OBS requires
-  admin rights for <download> metadata), so the Ubuntu/Debian NTS branch is either
-     1. built here as our own Ondrej-layout php8.5 NTS packages (obs/packages/php-nts), or
-     2. consumed from packages.sury.org once the OBS admins register that repository for the instance.
-  No Remi repository is used.
+  PHP is built here for every distribution and every combination of branch and threading model:
+  the `php` package (obs/packages/php) is a multibuild with the flavors 8.5-nts, 8.5-zts, 8.3-nts
+  and 8.3-zts. Debian/Ubuntu recipes start from Ondrej Sury's debian.tar.xz (fetched into the
+  package via _service) and build the PHP tarball from php.net; RPM distributions use the same
+  sources with our own body.inc. packages.sury.org is not required at build time, so nothing has
+  to be registered for Download-on-Demand. The php-<ext> packages (redis, apcu, igbinary,
+  msgpack, mongodb, imagick, xdebug, uuid, yaml, memcached, swoole) build against the php
+  package's flavors. No Remi repository is used.
 -->
 <project name="home:sailantis">
   <title>Volucer</title>
@@ -33,7 +35,7 @@
   <person userid="sailantis" role="maintainer"/>
   <person userid="sailantis" role="bugowner"/>
 
-  <!-- Ubuntu (NTS from packages.sury.org or our own php-nts). -->
+  <!-- Ubuntu/Debian: the php package builds from sury's debian.tar.xz for every flavor. -->
   <repository name="xUbuntu_22.04">
     <path project="Ubuntu:22.04" repository="universe"/>
     <arch>x86_64</arch>

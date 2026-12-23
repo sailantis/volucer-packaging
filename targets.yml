@@ -25,6 +25,17 @@ obs:
     - volucer-packaging-scripts
     - volucer-php-plugin
     - php
+    - php-redis
+    - php-apcu
+    - php-igbinary
+    - php-msgpack
+    - php-mongodb
+    - php-imagick
+    - php-xdebug
+    - php-uuid
+    - php-yaml
+    - php-memcached
+    - php-swoole
 
 architectures:
   - x86_64

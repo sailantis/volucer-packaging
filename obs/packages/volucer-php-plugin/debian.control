@@ -1,0 +1,13 @@
+Source: volucer-php-plugin-@FLAVOR@
+Section: web
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13), rust-toolchain, volucer-packaging-scripts, gcc, g++, make, php@PHPVER@-cli, php@PHPVER@-dev
+Standards-Version: 4.6.2
+Homepage: https://github.com/sailantis/volucer-php-plugin
+
+Package: volucer-php@FLAVOR@
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, volucer (>= @VOLUCER_VERSION@), libphp@PHPVER@-embed | php@PHPVER@-embed
+Description: Volucer PHP @FLAVOR@ plugin
+ The Volucer PHP @FLAVOR@ plugin: loadable module, manifest and isolated host.

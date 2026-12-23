@@ -17,18 +17,15 @@ tooling remain in `sailantis/volucer-php-plugin`.
 
 ## Design
 
-The packaging follows one principle: **use the distribution's own PHP where it already ships
-the required version; everywhere else, provide our own co-installable packages in Ondřej
-Surý's layout; and always build the ZTS flavour ourselves.**
+The packaging follows one principle: **build the complete PHP stack ourselves in Ondřej
+Surý's layout, in all four combinations of PHP branch and threading model, so a deployment
+never depends on what a distribution happens to ship and both NTS and ZTS are always
+available as `php<v>[-zts]-*` packages.**
 
-| Family | NTS source | ZTS source |
+| Family | deb/rpm source | Flavors |
 |---|---|---|
-| Ubuntu | `packages.sury.org/php` / `ppa:ondrej/php` | our `php8.5-zts-*` packages |
-| Debian | `packages.sury.org/php` | our `php8.5-zts-*` packages |
-| Fedora | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
-| openSUSE | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
-| SLES 16.0/16.1 | distro PHP when its branch matches; our `php8.5-*` NTS packages otherwise | our `php8.5-zts-*` packages |
-| EL (AlmaLinux/Rocky 9) | our `php8.5-*` NTS packages | our `php8.5-zts-*` packages |
+| Ubuntu, Debian | `php` built from Ondřej Surý's `debian.tar.xz` from our own sources | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` |
+| Fedora, openSUSE, SLES 16, EL | `php` built from our own RPM recipe (`body.inc` + thin specs) | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` |
 | Alpine | Alpine `php85`/`php83` (native layout) | optional `php85-zts` APK |
 
 NTS follows Ondřej's structure (`/etc/php/8.5/...`, `php8.5-cli`, `php8.5-fpm`, ...).
@@ -42,8 +39,8 @@ Remi's repository (`/opt/remi/php85`) is not used as a dependency or path model.
 Everything is built in **one OBS project, the maintainer's home project `home:sailantis`**,
 with one repository per distribution. A project can hold any number of repositories; each
 publishes its own signed APT/DNF tree under the same project URL, and packages in the project can
-depend on each other (the plugin's PHP build dependencies resolve against the `php-zts` packages
-built here).
+depend on each other (the plugin's PHP build dependencies resolve against the `php` package's
+flavors built here).
 
 The public OBS instance does not let a regular account create sub-projects (`create_project` on
 `home:<user>:<name>` is refused with "you are not authorized to create this project"); the home
@@ -67,15 +64,14 @@ the SLE 16 base.
 | `volucer` | server binary | all |
 | `volucer-packaging-scripts` | shared scripts | all |
 | `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
-| `php-nts` | our Ondřej-layout NTS PHP stack | Fedora, openSUSE, SLES 16, EL (where the distro lacks the branch; Ubuntu/Debian use Ondřej's packages) |
-| `php-zts` | our ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions) | all |
+| `php` | our complete PHP stack in the Ondřej layout, multibuild flavors `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` (cli, fpm, cgi, phpdbg, litespeed, embed, apache module, dev, every extension as its own package) | rpm repositories: Fedora, openSUSE, SLES 16, EL. Ubuntu/Debian use Ondřej's packaging (the same `php` package builds from his `debian.tar.xz`) |
+| `php-<ext>` | one PECL extension package per module (`php-redis`, `php-apcu`, `php-igbinary`, `php-msgpack`, `php-mongodb`, `php-imagick`, `php-xdebug`, `php-uuid`, `php-yaml`, `php-memcached`, `php-swoole`), multibuild with the same four flavors | all |
 
-Ubuntu/Debian NTS PHP comes from `packages.sury.org/php` (or `ppa:ondrej/php`). That is an
-external repository, not an OBS project, and a regular OBS account cannot add a
-Download-on-Demand repository to its project (OBS requires admin rights for `<download>`
-metadata). The Ubuntu/Debian NTS branch is therefore either built here as our own `php-nts`
-packages or consumed from `packages.sury.org` once the OBS admins register it for the instance.
-No Remi repository is used.
+Ubuntu/Debian PHP is built from Ondřej Surý's `debian.tar.xz` per suite, downloaded into the
+`php` package's `_service`; `_multibuild` selects the `8.5-nts` / `8.5-zts` / `8.3-nts` /
+`8.3-zts` flavor, and `build.script` rewrites the source name and `phpapi` for the ZTS
+flavors. Nothing depends on `packages.sury.org` or `ppa:ondrej/php` at build time, so the
+packages are self-contained and available for every suite. No Remi repository is used.
 
 OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
 
@@ -120,14 +116,17 @@ scripts/
   assemble-distro-sdk.sh            stage a UnixDevel SDK from a distro's php-config
   package-plugin.sh                 build module/host and assemble a plugin package
   make-vendor-tarball.sh            vendor a Rust workspace into vendor.tar.gz for OBS
+  gen-pecl.py                       regenerate the 11 PECL OBS packages from one table
 obs/
   project/                          OBS project metadata (DoD repositories, constraints)
   packages/
     rust-toolchain/                 Rust 1.99.1 toolchain (static.rust-lang.org) for build jobs
     volucer/                        server package: spec, debian/, systemd unit
-    php-nts/                        Ondřej-style NTS PHP for targets without an upstream source
-    php-zts/                        ZTS PHP stack (embed, cli, fpm, cgi, apache, dev, extensions)
-    volucer-php-plugin/             plugin package built against NTS or ZTS PHP (per flavour/PHP branch)
+    php/                            complete PHP stack (multibuild: 8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts)
+                                    deb: sury debian.tar.xz + build.script; rpm: body.inc + thin specs
+    php-<ext>/                      11 PECL extension packages (redis, apcu, igbinary, msgpack,
+                                    mongodb, imagick, xdebug, uuid, yaml, memcached, swoole)
+    volucer-php-plugin/             plugin package per PHP branch and threading flavour
 alpine/
   APKBUILD                          volucer, volucer-php85-nts and optional php85-zts
 .github/workflows/
