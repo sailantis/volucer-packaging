@@ -1,0 +1,54 @@
+<services>
+  <!-- Upstream PHP release tarballs (php.net). -->
+  <service name="download_url">
+    <param name="url">https://www.php.net/distributions/php-8.5.14.tar.xz</param>
+    <param name="filename">php-8.5.14.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://www.php.net/distributions/php-8.3.38.tar.xz</param>
+    <param name="filename">php-8.3.38.tar.xz</param>
+  </service>
+
+  <!-- Ondrej Sury's debian/ directories, one per target suite. They carry the debian
+       packaging (rules, control.in, patches, maintainer scripts) for each suite tag. -->
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.5/php8.5_8.5.14-1+debsuryorg22.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.5-22.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.5/php8.5_8.5.14-1+debsuryorg24.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.5-24.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.5/php8.5_8.5.14-1+debsuryorg26.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.5-26.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.5/php8.5_8.5.14-1+debsuryorg12.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.5-12.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.5/php8.5_8.5.14-1+debsuryorg13.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.5-13.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.3/php8.3_8.3.38-1+debsuryorg22.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.3-22.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.3/php8.3_8.3.38-1+debsuryorg24.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.3-24.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.3/php8.3_8.3.38-1+debsuryorg26.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.3-26.04.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.3/php8.3_8.3.38-1+debsuryorg12.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.3-12.1.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php8.3/php8.3_8.3.38-1+debsuryorg13.1+1.debian.tar.xz</param>
+    <param name="filename">debian.8.3-13.1.tar.xz</param>
+  </service>
+</services>
