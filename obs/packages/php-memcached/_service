@@ -1,0 +1,6 @@
+<services>
+  <service name="download_url">
+    <param name="url">https://pecl.php.net/get/memcached-3.4.0.tgz</param>
+    <param name="filename">memcached-3.4.0.tgz</param>
+  </service>
+</services>

@@ -1,0 +1,6 @@
+<services>
+  <service name="download_url">
+    <param name="url">https://pecl.php.net/get/mongodb-2.6.0.tgz</param>
+    <param name="filename">mongodb-2.6.0.tgz</param>
+  </service>
+</services>

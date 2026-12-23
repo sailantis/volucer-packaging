@@ -1,0 +1,33 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+PECL_SRC := $(firstword $(wildcard xdebug-*))
+
+override_dh_auto_configure:
+	cd $(PECL_SRC) && phpize@PHP_FULLVER@ && ./configure --with-php-config=/usr/bin/php-config@PHP_FULLVER@ --enable-xdebug
+
+override_dh_auto_build:
+	$(MAKE) -C $(PECL_SRC)
+
+override_dh_auto_test:
+
+override_dh_auto_install:
+	d=debian/php@PHP_FULLVER@-xdebug; \
+	install -Dm755 $(PECL_SRC)/modules/xdebug.so $$d@PHP_EXTDIR@/xdebug.so; \
+	install -d $$d/etc/php/@PHP_FULLVER@/mods-available; \
+	printf "; configuration for php xdebug module\n; priority=20\nzend_extension=xdebug.so\n" > $$d/etc/php/@PHP_FULLVER@/mods-available/xdebug.ini; \
+	for s in cli fpm cgi embed phpdbg litespeed apache2; do \
+	  install -d $$d/etc/php/@PHP_FULLVER@/$$s/conf.d; \
+	  ln -s ../../mods-available/xdebug.ini $$d/etc/php/@PHP_FULLVER@/$$s/conf.d/20-xdebug.ini; \
+	done
+
+override_dh_auto_clean:
+	rm -rf $(PECL_SRC)/modules $(PECL_SRC)/build
+	find $(PECL_SRC) -name .libs -prune -exec rm -rf {} +
+	rm -f $(PECL_SRC)/configure $(PECL_SRC)/config.status $(PECL_SRC)/config.h
+	rm -f $(PECL_SRC)/libtool $(PECL_SRC)/Makefile $(PECL_SRC)/Makefile.fragments
+	rm -f $(PECL_SRC)/Makefile.objects $(PECL_SRC)/Makefile.global
+	rm -f $(PECL_SRC)/aclocal.m4 $(PECL_SRC)/buildconf $(PECL_SRC)/run-tests.php
+	find $(PECL_SRC) -name "*.lo" -o -name "*.o" -o -name "*.la" -o -name "*.dep" | xargs rm -f
+	find $(PECL_SRC) -name "*.gcno" -o -name "*.gcda" | xargs rm -f

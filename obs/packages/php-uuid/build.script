@@ -1,0 +1,33 @@
+# OBS deb recipe for the PECL package uuid: OBS sources this file after
+# `dpkg-source -x` and runs it instead of a plain dpkg-buildpackage. It must
+# end in dpkg-buildpackage; OBS appends its own options (e.g. --host-type) via
+# "$@".
+#
+# The recipe file name (and with it the multibuild flavor) is not visible here,
+# but ../SOURCES.DEB/*.dsc is debtransform's output for this very flavor.
+
+set -e
+
+dsc=
+for f in ../SOURCES.DEB/*.dsc; do dsc="$f"; done
+test -n "$dsc" || { echo "build.script: no .dsc in ../SOURCES.DEB" >&2; exit 1; }
+
+src=$(sed -n "s/^Source: //p" "$dsc")
+case "$src" in
+  php8.5-zts-*) fullver=8.5-zts; api=20250925-zts ;;
+  php8.5-*)     fullver=8.5;     api=20250925 ;;
+  php8.3-zts-*) fullver=8.3-zts; api=20230831-zts ;;
+  php8.3-*)     fullver=8.3;     api=20230831 ;;
+  *) echo "build.script: unknown source package $src" >&2; exit 1 ;;
+esac
+case "$fullver" in *-zts) ;; esac
+extdir="/usr/lib/php/$api"
+echo "build.script: flavor $fullver (api $api, source $src)"
+
+sed -i \
+  -e "s|@PHP_FULLVER@|$fullver|g" \
+  -e "s|@PHP_EXTDIR@|$extdir|g" \
+  -e "s|@PECL_DEBVER@|1.3.0-1|g" \
+  debian/control debian/rules debian/changelog
+
+exec dpkg-buildpackage -us -uc "$@"

@@ -1,0 +1,19 @@
+Source: php@PHP_FULLVER@-memcached
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev,
+               libmemcached-dev | libmemcached-awesome-dev,
+               zlib1g-dev,
+               libsasl2-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/memcached
+
+Package: php@PHP_FULLVER@-memcached
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-memcached, php@PHP_FULLVER@-memcached
+Description: memcached extension for PHP
+ The memcached PECL extension for PHP @PHP_FULLVER@.

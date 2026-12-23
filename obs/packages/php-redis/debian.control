@@ -1,0 +1,18 @@
+Source: php@PHP_FULLVER@-redis
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev,
+               liblz4-dev,
+               libzstd-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/redis
+
+Package: php@PHP_FULLVER@-redis
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-redis, php@PHP_FULLVER@-redis
+Description: PHP extension for interfacing with key-value stores
+ The redis PECL extension for PHP @PHP_FULLVER@.

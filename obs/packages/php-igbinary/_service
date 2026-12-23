@@ -1,0 +1,6 @@
+<services>
+  <service name="download_url">
+    <param name="url">https://pecl.php.net/get/igbinary-3.2.16.tgz</param>
+    <param name="filename">igbinary-3.2.16.tgz</param>
+  </service>
+</services>

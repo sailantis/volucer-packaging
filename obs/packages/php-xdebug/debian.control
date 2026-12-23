@@ -1,0 +1,16 @@
+Source: php@PHP_FULLVER@-xdebug
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/xdebug
+
+Package: php@PHP_FULLVER@-xdebug
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-xdebug, php@PHP_FULLVER@-xdebug
+Description: Xdebug debugger and profiler for PHP
+ The xdebug PECL extension for PHP @PHP_FULLVER@.

@@ -1,0 +1,17 @@
+Source: php@PHP_FULLVER@-uuid
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev,
+               uuid-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/uuid
+
+Package: php@PHP_FULLVER@-uuid
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-uuid, php@PHP_FULLVER@-uuid
+Description: UUID extension for PHP
+ The uuid PECL extension for PHP @PHP_FULLVER@.

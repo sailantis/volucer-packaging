@@ -1,0 +1,6 @@
+<services>
+  <service name="download_url">
+    <param name="url">https://pecl.php.net/get/swoole-6.3.2.tgz</param>
+    <param name="filename">swoole-6.3.2.tgz</param>
+  </service>
+</services>

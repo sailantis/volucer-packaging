@@ -1,0 +1,17 @@
+Source: php@PHP_FULLVER@-yaml
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev,
+               libyaml-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/yaml
+
+Package: php@PHP_FULLVER@-yaml
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-yaml, php@PHP_FULLVER@-yaml
+Description: YAML parser and emitter for PHP
+ The yaml PECL extension for PHP @PHP_FULLVER@.

@@ -1,0 +1,6 @@
+<services>
+  <service name="download_url">
+    <param name="url">https://pecl.php.net/get/imagick-3.8.1.tgz</param>
+    <param name="filename">imagick-3.8.1.tgz</param>
+  </service>
+</services>

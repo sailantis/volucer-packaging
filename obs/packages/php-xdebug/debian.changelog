@@ -1,0 +1,5 @@
+php@PHP_FULLVER@-xdebug (@PECL_DEBVER@) unstable; urgency=medium
+
+  * Initial package.
+
+ -- Sailantis <noreply@sailantis.dev>  Wed, 23 Dec 2026 00:00:00 +0000

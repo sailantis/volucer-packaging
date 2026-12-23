@@ -1,0 +1,16 @@
+Source: php@PHP_FULLVER@-igbinary
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/igbinary
+
+Package: php@PHP_FULLVER@-igbinary
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-igbinary, php@PHP_FULLVER@-igbinary
+Description: igbinary serializer for PHP
+ The igbinary PECL extension for PHP @PHP_FULLVER@.

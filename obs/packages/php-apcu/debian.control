@@ -1,0 +1,16 @@
+Source: php@PHP_FULLVER@-apcu
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/apcu
+
+Package: php@PHP_FULLVER@-apcu
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-apcu, php@PHP_FULLVER@-apcu
+Description: APC User Cache
+ The apcu PECL extension for PHP @PHP_FULLVER@.

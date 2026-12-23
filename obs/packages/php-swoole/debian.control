@@ -1,0 +1,22 @@
+Source: php@PHP_FULLVER@-swoole
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev,
+               libssl-dev,
+               libcurl4-openssl-dev | libcurl-dev,
+               zlib1g-dev,
+               libc-ares-dev,
+               libbrotli-dev,
+               libzstd-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/swoole
+
+Package: php@PHP_FULLVER@-swoole
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-swoole, php@PHP_FULLVER@-swoole
+Description: Swoole coroutine and async programming framework for PHP
+ The swoole PECL extension for PHP @PHP_FULLVER@.

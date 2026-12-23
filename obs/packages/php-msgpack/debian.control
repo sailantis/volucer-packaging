@@ -1,0 +1,16 @@
+Source: php@PHP_FULLVER@-msgpack
+Section: php
+Priority: optional
+Maintainer: Sailantis <noreply@sailantis.dev>
+Build-Depends: debhelper-compat (= 13),
+               php@PHP_FULLVER@-cli,
+               php@PHP_FULLVER@-dev
+Standards-Version: 4.6.2
+Homepage: https://pecl.php.net/package/msgpack
+
+Package: php@PHP_FULLVER@-msgpack
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Provides: php-msgpack, php@PHP_FULLVER@-msgpack
+Description: MessagePack serializer for PHP
+ The msgpack PECL extension for PHP @PHP_FULLVER@.
