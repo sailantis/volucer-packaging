@@ -1,3 +1,11 @@
+volucer-php-plugin (@VOLUCER_VERSION@-2) unstable; urgency=medium
+
+  * Build-depend on libssl-dev, libsqlite3-dev, zlib1g-dev and libonig-dev:
+    the plugin links the shared PHP engine together with those libraries and
+    php8.x-dev does not pull their -dev packages in.
+
+ -- Sailantis <noreply@sailantis.dev>  Thu, 24 Dec 2026 00:00:00 +0000
+
 volucer-php-plugin (@VOLUCER_VERSION@-1) unstable; urgency=medium
 
   * Initial package.

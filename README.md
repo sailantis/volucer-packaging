@@ -94,8 +94,9 @@ the PHP build) is not installed, so the engine stays telemetry-free even though 
 is a build dependency of our `php`; and `/usr/lib/php/packaging` (his deb.sury.org branding) is
 left out. `debtransform` extracts the `.tar.xz` as the quilt orig tarball and overlays our flat
 `debian.*` files on his, so the packaging is ours while the helper scripts remain his. Ubuntu
-22.04/24.04 and Debian 12 do not need it, but the same version-less `php-common` package builds
-for every Debian/Ubuntu repository, so the repositories all resolve the same way.
+22.04/24.04 and Debian 12 do not need it, but the same `php-common` package builds for every
+Debian/Ubuntu repository, so all of them resolve the same way and a mixed set of distro and
+Volucer repositories cannot pick up a `php-common` without our changes.
 
 `obs/project/_config` (the project's prjconf) carries one `Prefer:` for Debian 12 and 13:
 `libjpeg-turbo`'s `libjpeg62-turbo-dev` also `Provides: libjpeg-dev` there, so `php-imagick`'s
@@ -207,6 +208,14 @@ run without network access, so the Rust packages are built this way:
   installs `sapi/embed/php_embed.h` explicitly in `%install` (the CLI configure only registers
   the CLI SAPI's headers); Debian's `php*-dev` gets it from Sury's merged install. The script
   fails loudly if the header is missing rather than leaving the error to the C compile.
+- The plugin's `volucer-php-ffi` crate links the shared engine together with `-lssl -lcrypto
+  -lsqlite3 -lz -lonig`, and no distribution's `php*-dev`/`php*-devel` pulls in the development
+  package of any of them. The plugin package therefore names them itself: `libssl-dev`,
+  `libsqlite3-dev`, `zlib1g-dev`, `libonig-dev` in the `.dsc`/`debian.control`, and `openssl-devel
+  sqlite-devel zlib-devel oniguruma-devel` (SUSE: `libopenssl-devel`, `sqlite3-devel`) in
+  `body.inc`. Without them a host with a shared `libphp.so` fails in the linker with `unable to
+  find library -lsqlite3` / `-lonig` (Fedora and EL pass only because their `php-devel` happens
+  to require those `-devel` packages).
 
 ## Layout
 

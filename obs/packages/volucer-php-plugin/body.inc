@@ -14,7 +14,7 @@
 
 Name:           volucer-php%{php_fullver}
 Version:        0.10.0~rc.3
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
 
 License:        MIT
@@ -27,6 +27,13 @@ BuildRequires:  gcc gcc-c++ make
 BuildRequires:  php%{php_fullver}-devel
 BuildRequires:  libphp%{php_fullver}-embed
 BuildRequires:  volucer-packaging-scripts
+# volucer-php-ffi links the shared engine together with -lssl -lcrypto -lsqlite3 -lz
+# -lonig, and php*-devel does not pull in the -devel package of any of them.
+%if 0%{?suse_version}
+BuildRequires:  libopenssl-devel sqlite3-devel zlib-devel oniguruma-devel
+%else
+BuildRequires:  openssl-devel sqlite-devel zlib-devel oniguruma-devel
+%endif
 
 Requires:       volucer >= %{version}
 Requires:       php%{php_fullver}-common
@@ -70,5 +77,9 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
 %{_prefix}/lib/volucer/plugins/php-%{php_fullver}
 
 %changelog
+* Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-2
+- Build-require the OpenSSL, SQLite, zlib and Oniguruma development packages
+  the plugin links alongside the shared PHP engine
+
 * Mon Dec 21 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-1
 - Initial package
