@@ -2,7 +2,7 @@ Source: volucer-php-plugin-@FLAVOR@
 Section: web
 Priority: optional
 Maintainer: Sailantis <noreply@sailantis.dev>
-Build-Depends: debhelper-compat (= 13), rust-toolchain, volucer-packaging-scripts, gcc, g++, make, php@PHPVER@-cli, php@PHPVER@-dev, libphp@PHPVER@-embed, libssl-dev, libsqlite3-dev, zlib1g-dev, libonig-dev
+Build-Depends: debhelper-compat (= 13), rust-toolchain, volucer-packaging-scripts, gcc, g++, make, patchelf, php@PHPVER@-cli, php@PHPVER@-dev, libphp@PHPVER@-embed, libssl-dev, libsqlite3-dev, zlib1g-dev, libonig-dev
 Standards-Version: 4.6.2
 Homepage: https://github.com/sailantis/volucer-php-plugin
 

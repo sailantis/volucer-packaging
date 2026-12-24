@@ -1,3 +1,12 @@
+volucer-php-plugin (@VOLUCER_VERSION@-3) unstable; urgency=medium
+
+  * Build-depend on patchelf and use it to replace the build-time SDK path in
+    the module's RUNPATH with $ORIGIN; SUSE's rpmlint rejects a RUNPATH that
+    names a non-system path.
+  * Own the plugin directories in the RPM file list.
+
+ -- Sailantis <noreply@sailantis.dev>  Thu, 24 Dec 2026 00:00:00 +0000
+
 volucer-php-plugin (@VOLUCER_VERSION@-2) unstable; urgency=medium
 
   * Build-depend on libssl-dev, libsqlite3-dev, zlib1g-dev and libonig-dev:

@@ -216,6 +216,12 @@ run without network access, so the Rust packages are built this way:
   `body.inc`. Without them a host with a shared `libphp.so` fails in the linker with `unable to
   find library -lsqlite3` / `-lonig` (Fedora and EL pass only because their `php-devel` happens
   to require those `-devel` packages).
+- `volucer-php-ffi`'s `build.rs` also bakes the SDK directory into the module's RUNPATH
+  (`$ORIGIN:<build>/php-sdk-8.5/lib`). `package-plugin.sh` runs `patchelf --set-rpath '$ORIGIN'`
+  on the module and the NTS host after packaging: the package ships `libphp.so` beside the
+  module, so `$ORIGIN` is all the loader needs, and SUSE's rpmlint rejects any RUNPATH naming a
+  path outside `/usr/lib` (`binary-or-shlib-defines-rpath`, badness 10000). `patchelf` is a
+  BuildRequire of the plugin package on every repository that has it.
 
 ## Layout
 

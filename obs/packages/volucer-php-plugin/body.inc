@@ -24,6 +24,7 @@ Source1:        vendor.tar.gz
 
 BuildRequires:  rust-toolchain
 BuildRequires:  gcc gcc-c++ make
+BuildRequires:  patchelf
 BuildRequires:  php%{php_fullver}-devel
 BuildRequires:  libphp%{php_fullver}-embed
 BuildRequires:  volucer-packaging-scripts
@@ -81,6 +82,7 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
 %changelog
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-3
 - Own the plugin directories so SUSE's check-filelist does not reject the package
+- Build-require patchelf and replace the build-time SDK path in RUNPATH with $ORIGIN
 
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-2
 - Build-require the OpenSSL, SQLite, zlib and Oniguruma development packages

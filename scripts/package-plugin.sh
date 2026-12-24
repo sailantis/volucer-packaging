@@ -70,4 +70,17 @@ fi
     PHP_SDK_PATH="$SDK" cargo run --release -p volucer-php-module --example package -- "${args[@]}"
 )
 
+# volucer-php-ffi's build.rs bakes the SDK directory into RUNPATH (`$ORIGIN` plus the build-time
+# SDK path). The package ships libphp.so beside the module, so `$ORIGIN` is all the loader needs;
+# the build path exists on no other machine, and rpmlint rejects the package for it.
+if command -v patchelf >/dev/null 2>&1; then
+    for f in "$OUT/volucer_php.so" "$OUT/volucer-php-host"; do
+        if [ -f "$f" ] && [ ! -L "$f" ]; then
+            patchelf --set-rpath '$ORIGIN' "$f"
+        fi
+    done
+else
+    echo "package-plugin.sh: patchelf not found, RUNPATH left as built" >&2
+fi
+
 echo "plugin package at $OUT"
