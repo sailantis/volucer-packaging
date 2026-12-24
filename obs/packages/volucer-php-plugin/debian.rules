@@ -5,7 +5,7 @@
 override_dh_auto_build:
 	set -e; \
 	mkdir -p .cargo; \
-	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor"\n' > .cargo/config.toml; \
+	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.3"]\ngit = "https://github.com/sailantis/volucer"\ntag = "v0.10.0-rc.3"\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor"\n' > .cargo/config.toml; \
 	tar -xzf ../SOURCES/vendor.tar.gz; \
 	PATH=/usr/lib/rust-1.99.1/bin:$$PATH CARGO_HOME=$(CURDIR)/.cargo-home CARGO_NET_OFFLINE=true \
 	    bash /usr/share/volucer-packaging/scripts/assemble-distro-sdk.sh --php-config php-config@PHPVER@ --dest "$$(pwd)/../php-sdk-@PHPVER@"; \

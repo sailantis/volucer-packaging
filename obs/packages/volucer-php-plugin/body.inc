@@ -39,8 +39,15 @@ loadable module, its manifest and (for NTS) the isolated host executable into
 %prep
 %autosetup -n volucer-php-plugin-%{version} -a1
 mkdir -p .cargo
+# volucer-module and volucer-worker are git dependencies (volucer tag v0.10.0-rc.3);
+# cargo needs a source replacement entry for that git source as well as crates.io.
 cat > .cargo/config.toml <<'CFG'
 [source.crates-io]
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.3"]
+git = "https://github.com/sailantis/volucer"
+tag = "v0.10.0-rc.3"
 replace-with = "vendored-sources"
 
 [source.vendored-sources]

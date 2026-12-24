@@ -220,6 +220,13 @@ Summary:        PHP %{php_fullver} development files
 Requires:       php%{php_fullver}-common = %{version}-%{release}
 Requires:       php%{php_fullver}-cli = %{version}-%{release}
 Requires:       autoconf automake libtool pkgconf-pkg-config
+# The installed headers include pcre2.h and the OpenSSL headers; building an
+# extension out of tree needs those development packages too.
+%if 0%{?suse_version}
+Requires:       pcre2-devel libopenssl-devel
+%else
+Requires:       pcre2-devel openssl-devel
+%endif
 %description -n php%{php_fullver}-devel
 Headers, php-config%{php_fullver} and phpize%{php_fullver} for building extensions.
 
