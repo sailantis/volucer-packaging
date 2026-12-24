@@ -114,10 +114,13 @@
   <!-- EL 9 (AlmaLinux 9 is binary-compatible with Rocky 9). AlmaLinux:9 standard already
        stacks baseos, appstream, CRB, extras and ha. The PHP stack needs a few build-time
        libraries that only EPEL 9 carries on EL (re2c, libargon2-devel, libsodium-devel,
-       libtidy-devel, freetds-devel, firebird-devel). -->
+       libtidy-devel, freetds-devel, firebird-devel).
+       Fedora:EPEL:9 must come first in the path list: with the EPEL DoD repo last, OBS
+       expands the preinstall set against AlmaLinux alone and reports the repository as
+       broken ("unresolvable preinstalls: nothing provides rpm"). -->
   <repository name="EL_9">
-    <path project="AlmaLinux:9" repository="standard"/>
     <path project="Fedora:EPEL:9" repository="standard"/>
+    <path project="AlmaLinux:9" repository="standard"/>
     <arch>x86_64</arch>
     <arch>aarch64</arch>
   </repository>
