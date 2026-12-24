@@ -14,7 +14,7 @@
 
 Name:           volucer-php%{php_fullver}
 Version:        0.10.0~rc.3
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
 
 License:        MIT
@@ -74,9 +74,14 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
     --flavour %{flavour}
 
 %files
+%dir %{_prefix}/lib/volucer
+%dir %{_prefix}/lib/volucer/plugins
 %{_prefix}/lib/volucer/plugins/php-%{php_fullver}
 
 %changelog
+* Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-3
+- Own the plugin directories so SUSE's check-filelist does not reject the package
+
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-2
 - Build-require the OpenSSL, SQLite, zlib and Oniguruma development packages
   the plugin links alongside the shared PHP engine
