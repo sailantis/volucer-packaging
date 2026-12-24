@@ -679,6 +679,9 @@ test "$(sh %{_builddir}/build-cli/scripts/php-config --lib-embed)" = "%{php_embe
 %files -n php%{php_fullver}-common
 %doc NEWS
 %license LICENSE
+%dir /etc/php
+%dir %{php_libdir}
+%dir %{_datadir}/php
 %dir %{php_dir}
 %dir %{php_dir}/mods-available
 %dir %{php_dir}/cli
