@@ -45,6 +45,11 @@ ImageMagick wrapper for PHP, built for PHP %{php_fullver} in the Ondrej Sury lay
 
 %build
 export EXTENSION_DIR=%{php_extdir}
+# Same flags the php package builds the engine with (see the php package's body.inc);
+# the compiler's last -O wins. SUSE does not export CFLAGS to %build, hence %{optflags}.
+CFLAGS="${CFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+CXXFLAGS="${CXXFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+export CFLAGS CXXFLAGS
 phpize%{php_fullver}
 ./configure --with-php-config=%{_bindir}/php-config%{php_fullver} --with-imagick
 make %{?_smp_mflags}

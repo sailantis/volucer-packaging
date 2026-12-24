@@ -202,6 +202,14 @@ def gen_deb_rules(p):
         '\n'
         'PECL_SRC := $(firstword $(wildcard %(name)s-*))\n'
         '\n'
+        '# Same flags the php package builds the engine with (php body.inc): the\n'
+        '# compiler takes the last -O, so -O3 overrides the dpkg -O2.\n'
+        'DPKG_EXPORT_BUILDFLAGS = 1\n'
+        'DEB_CFLAGS_MAINT_APPEND += -O3 -fno-plt -fno-semantic-interposition\n'
+        'DEB_CXXFLAGS_MAINT_APPEND += -O3 -fno-plt -fno-semantic-interposition\n'
+        'export DEB_CFLAGS_MAINT_APPEND DEB_CXXFLAGS_MAINT_APPEND\n'
+        'include /usr/share/dpkg/default.mk\n'
+        '\n'
         'override_dh_auto_configure:\n'
         '\tcd $(PECL_SRC) && phpize@PHP_FULLVER@ && ./configure --with-php-config=/usr/bin/php-config@PHP_FULLVER@ %(opts)s\n'
         '\n'
@@ -335,6 +343,11 @@ BuildRequires:  php%%{php_fullver}-common
 
 %%build
 export EXTENSION_DIR=%%{php_extdir}
+# Same flags the php package builds the engine with (see the php package's body.inc);
+# the compiler's last -O wins. SUSE does not export CFLAGS to %%build, hence %%{optflags}.
+CFLAGS="${CFLAGS:-%%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+CXXFLAGS="${CXXFLAGS:-%%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+export CFLAGS CXXFLAGS
 phpize%%{php_fullver}
 ./configure --with-php-config=%%{_bindir}/php-config%%{php_fullver} %(opts)s
 make %%{?_smp_mflags}
