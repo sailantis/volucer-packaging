@@ -81,6 +81,17 @@ Ubuntu/Debian PHP is built from Ondřej Surý's `debian.tar.xz` per suite, downl
 flavors. Nothing depends on `packages.sury.org` or `ppa:ondrej/php` at build time, so the
 packages are self-contained and available for every suite. No Remi repository is used.
 
+The DEB build applies Ondřej's complete `debian/patches/series`, so every security backport he
+carries on top of an upstream release is in the Ubuntu/Debian packages. The RPM build only has
+the plain upstream tarball (plus, for 7.4, his `debian/` directory), so the fixes he carries as
+patches for 8.3 are copied into `obs/packages/php/` and applied in `%prep`: the
+`fpm_status_export_to_zval()` null dereference (`php-8.3.38-fpm-status-null-deref.patch`), the
+SSLv3 guards for OpenSSL 4.0 (`php-8.3.38-openssl4-sslv3.patch`) and the removal of the remote
+W3C validator icon from the FPM status page (`php-8.3.38-fpm-status-no-w3c-icon.patch`). 8.5.14
+already has the first two upstream and ships the icon inline; 7.4 gets the whole series.
+When a new upstream release lands, check his series for patches that are not upstream yet and
+add them (or drop them once upstream has the fix).
+
 OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
 
 ```text

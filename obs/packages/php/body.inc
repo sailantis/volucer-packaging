@@ -83,7 +83,7 @@
 
 Name:           php%{php_fullver}
 Version:        %{php_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        PHP %{php_version}%{?php_zts: (ZTS)} complete stack in the Ondrej Sury layout
 
 License:        PHP-3.01 and Zend-2.0 and BSD-3-Clause and MIT
@@ -95,6 +95,14 @@ Source0:        php-%{php_version}.tar.xz
 Source1:        debian.7.4-24.04.1.tar.xz
 Source2:        php-7.4.26-snmp.patch
 Source3:        php-7.4.33-gd-flip.patch
+%endif
+%if %{php_branch} == 83
+# Fixes Ondrej Sury carries for 8.3 on top of the 8.3.38 tarball (they are upstream in
+# 8.5.14, or Debian-only there). The RPM build uses the plain tarball, so they are applied
+# here explicitly.
+Source4:        php-8.3.38-fpm-status-null-deref.patch
+Source5:        php-8.3.38-openssl4-sslv3.patch
+Source6:        php-8.3.38-fpm-status-no-w3c-icon.patch
 %endif
 
 BuildRequires:  gcc gcc-c++ make autoconf automake bison re2c pkgconf-pkg-config
@@ -431,6 +439,12 @@ done < debian/patches/series
 patch -p1 --no-backup-if-mismatch -s < %{SOURCE2} || exit 1
 # openSUSE Leap's libgd header has no GD_FLIP_* constants.
 patch -p1 --no-backup-if-mismatch -s < %{SOURCE3} || exit 1
+%endif
+%if %{php_branch} == 83
+# Backports from PHP 8.5 that upstream 8.3.38 does not carry (Ondrej Sury's php8.3 series).
+patch -p1 --no-backup-if-mismatch -s < %{SOURCE4} || exit 1
+patch -p1 --no-backup-if-mismatch -s < %{SOURCE5} || exit 1
+patch -p1 --no-backup-if-mismatch -s < %{SOURCE6} || exit 1
 %endif
 
 # Teach the build the Ondrej/Sury versioned PHP API:
@@ -1406,5 +1420,11 @@ getent passwd %{php_fpm_user} >/dev/null || \
 %systemd_postun_with_restart php%{php_fullver}-fpm.service
 
 %changelog
+* Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 2
+- PHP 8.3: backport the fixes Ondrej Sury carries on top of 8.3.38 upstream:
+  the fpm_status_export_to_zval() null dereference, the SSLv3 guards for OpenSSL 4.0,
+  and drop the remote W3C validator icon from the FPM status page
+- Release bump so the rebuilt packages replace the existing ones
+
 * Wed Dec 23 2026 Sailantis <noreply@sailantis.dev> - 8.5.14-1
 - Initial package
