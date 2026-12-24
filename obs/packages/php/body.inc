@@ -436,6 +436,13 @@ fi
 %build
 export EXTENSION_DIR=%{php_extdir}
 
+# ePHPm measured htmlspecialchars ~30% faster in an engine built with -O3
+# -fno-plt -fno-semantic-interposition than with PHP's default -O2. The compiler's
+# last -O wins, so appending overrides the -O2 from %{optflags}.
+CFLAGS="${CFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+CXXFLAGS="${CXXFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+export CFLAGS CXXFLAGS
+
 PHP_COMMON_CONFIG="--prefix=%{_prefix} --with-libdir=%{_lib} --libdir=%{php_libdir} --libexecdir=%{php_libdir} --datadir=%{php_datadir} --program-suffix=%{php_fullver} --sysconfdir=/etc --localstatedir=/var --mandir=%{_mandir} --disable-all --disable-debug --disable-rpath --disable-static --disable-dtrace --with-pic --with-layout=GNU --without-pear --enable-filter --with-openssl --with-password-argon2 --with-external-pcre --with-libxml --enable-session --with-sodium --with-zlib"
 %if %{php_branch} == 83
 PHP_COMMON_CONFIG="$PHP_COMMON_CONFIG --with-zlib-dir=%{_prefix}"

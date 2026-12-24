@@ -107,6 +107,10 @@ run without network access, so the Rust packages are built this way:
 - Debian recipes use a `.dsc` file with `DEBTRANSFORM-TAR` plus flat `debian.control` /
   `debian.rules` / `debian.changelog` files at the package root; the recipe is copied into
   `debian/` by `debtransform` and the build sees `../SOURCES/` for the extra tarballs.
+- The PHP engine is built with `-O3 -fno-plt -fno-semantic-interposition` appended to the
+  distribution's default flags (`body.inc` for RPM, `build.script` for DEB): an ePHPm
+  microbenchmark of `htmlspecialchars` was ~30% faster than an `-O2` engine. The last `-O`
+  on the compiler command line wins, so the flags are appended after the distro's `-O2`.
 
 ## Layout
 

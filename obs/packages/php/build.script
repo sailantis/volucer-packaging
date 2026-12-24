@@ -113,4 +113,12 @@ esac
 touch debian/control.in
 make -f debian/rules debian/control > /dev/null
 
+# ePHPm measured htmlspecialchars ~30% faster in an engine built with -O3
+# -fno-plt -fno-semantic-interposition than with PHP's default -O2. dpkg-buildflags
+# appends DEB_*FLAGS_MAINT_APPEND after its own -O2, and the compiler's last -O wins.
+if ! grep -q 'fno-semantic-interposition' debian/rules; then
+  perl -0pi -e 's/^(export DEB_CFLAGS_MAINT_APPEND)$/DEB_CFLAGS_MAINT_APPEND += -O3 -fno-plt -fno-semantic-interposition\nDEB_CXXFLAGS_MAINT_APPEND += -O3 -fno-plt -fno-semantic-interposition\n$1/m' debian/rules
+  grep -q 'fno-semantic-interposition' debian/rules || { echo 'build.script: could not add optimization flags to debian/rules' >&2; exit 1; }
+fi
+
 exec dpkg-buildpackage -us -uc "$@"
