@@ -140,7 +140,9 @@ def gen_service(p):
 
 
 def gen_multibuild():
-    out = ['<multibuild>\n']
+    # buildemptyflavor is an attribute of <multibuild>; with it set to false the
+    # master package is excluded and only the four flavor packages build.
+    out = ['<multibuild buildemptyflavor="false">\n']
     for f, _, _, _ in FLAVORS:
         out.append('  <flavor>%s</flavor>\n' % f)
     out.append('</multibuild>\n')
