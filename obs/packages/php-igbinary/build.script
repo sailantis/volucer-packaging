@@ -27,7 +27,7 @@ echo "build.script: flavor $fullver (api $api, source $src)"
 sed -i \
   -e "s|@PHP_FULLVER@|$fullver|g" \
   -e "s|@PHP_EXTDIR@|$extdir|g" \
-  -e "s|@PECL_DEBVER@|3.2.16-1|g" \
+  -e "s|@PECL_DEBVER@|3.2.17RC1-1|g" \
   debian/control debian/rules debian/changelog
 
 exec dpkg-buildpackage -us -uc "$@"

@@ -1,10 +1,10 @@
-# Shared RPM spec body for the Volucer PHP stacks (8.5 / 8.3, NTS and ZTS).
+# Shared RPM spec body for the Volucer PHP stacks (8.5 / 8.3 NTS+ZTS, 7.4 NTS).
 #
 # The layout of Ondrej Sury's packages.sury.org/php packages is reproduced on every
 # distribution so the Volucer SDK script, the plugin packages and the documentation work
 # unchanged:
 #
-#   /etc/php/<v>/<sapi>/{php.ini,conf.d}        <v> = 8.5, 8.5-zts, 8.3, 8.3-zts
+#   /etc/php/<v>/<sapi>/{php.ini,conf.d}        <v> = 8.5, 8.5-zts, 8.3, 8.3-zts, 7.4
 #   /etc/php/<v>/mods-available/<ext>.ini       extension configuration, like Debian's
 #   /usr/bin/php<v>, phar<v>, php-cgi<v>, phpdbg<v>, lsphp<v>
 #   /usr/sbin/php-fpm<v>
@@ -19,10 +19,10 @@
 # package can Require php<v>-common and get the whole shared extension set.
 #
 # The including <flavor>.spec defines:
-#   php_ver      8.5 / 8.3              (path and package suffix)
-#   php_version  8.5.14 / 8.3.38        (upstream tarball version = package Version)
-#   php_branch   85 / 83               (for %if tests)
-#   php_api      20250925 / 20230831   (Zend module API number)
+#   php_ver      8.5 / 8.3 / 7.4        (path and package suffix)
+#   php_version  8.5.14 / 8.3.38 / 7.4.33 (upstream tarball version = package Version)
+#   php_branch   85 / 83 / 74          (for %if tests)
+#   php_api      20250925 / 20230831 / 20190902 (Zend module API number)
 #   php_zts      1                     (only on the thread-safe builds)
 
 # The opcache JIT uses global register variables, which GCC refuses to compile with LTO.
@@ -44,6 +44,13 @@
 %global php_datadir    %{_datadir}/php/%{php_fullver}
 %global php_incdir     %{_includedir}/php/%{php_apiver}
 %global php_embedlib   %{_prefix}/lib/libphp%{php_fullver}.so
+# PHP 8 links the embed and Apache SAPIs as libphp.so, PHP 7.4 as libphp7.so; the installed
+# names are versioned on every branch.
+%if %{php_branch} == 74
+%global php_sapilib    libphp7.so
+%else
+%global php_sapilib    libphp.so
+%endif
 
 %if 0%{?suse_version}
 %global php_moddir     %{_libdir}/apache2
@@ -63,11 +70,15 @@
 %bcond_without interbase
 %endif
 %bcond_without sybase
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 %bcond_without pspell
 %bcond_without opcache
 # No distribution ships libc-client-devel; the build fails without it.
 %bcond_with imap
+%endif
+%if %{php_branch} == 74
+# PHP 7.4 keeps json in a shared module (it is part of the engine from 8.0 on).
+%bcond_without json
 %endif
 
 Name:           php%{php_fullver}
@@ -78,6 +89,13 @@ Summary:        PHP %{php_version}%{?php_zts: (ZTS)} complete stack in the Ondre
 License:        PHP-3.01 and Zend-2.0 and BSD-3-Clause and MIT
 URL:            https://www.php.net/
 Source0:        php-%{php_version}.tar.xz
+%if %{php_branch} == 74
+# Ondrej Sury's debian/ directory for php7.4 (patches, rules, control) plus two patches
+# from Remi's php74 package and ours.
+Source1:        debian.7.4-24.04.1.tar.xz
+Source2:        php-7.4.26-snmp.patch
+Source3:        php-7.4.33-gd-flip.patch
+%endif
 
 BuildRequires:  gcc gcc-c++ make autoconf automake bison re2c pkgconf-pkg-config
 BuildRequires:  libxml2-devel libcurl-devel libicu-devel gmp-devel libxslt-devel
@@ -98,10 +116,10 @@ BuildRequires:  firebird-devel
 %if %{with sybase}
 BuildRequires:  freetds-devel
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 BuildRequires:  aspell-devel
 %endif
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 BuildRequires:  libdb-devel
 %endif
 %endif
@@ -117,10 +135,10 @@ BuildRequires:  firebird-devel
 %if %{with sybase}
 BuildRequires:  freetds-devel
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 BuildRequires:  aspell-devel
 %endif
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 BuildRequires:  libdb-devel
 %endif
 # libargon2-devel, libsodium-devel, libtidy-devel, freetds-devel, firebird-devel and re2c
@@ -141,10 +159,10 @@ BuildRequires:  enchant-devel argon2-devel libsodium-devel libtidy-devel
 %if %{with sybase}
 BuildRequires:  freetds-devel
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 BuildRequires:  aspell-devel
 %endif
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 BuildRequires:  libdb-4_8-devel
 %endif
 %if 0%{?suse_version} >= 1699
@@ -365,7 +383,7 @@ Requires:       php%{php_fullver}-common = %{version}-%{release}
 %description -n php%{php_fullver}-sybase
 The Sybase module(s) for PHP %{php_fullver}.
 %endif
-%if %{php_branch} == 83 && %{with imap}
+%if (%{php_branch} == 83) && %{with imap}
 
 %package -n php%{php_fullver}-imap
 Summary:        IMAP module(s) for PHP %{php_fullver}
@@ -373,7 +391,7 @@ Requires:       php%{php_fullver}-common = %{version}-%{release}
 %description -n php%{php_fullver}-imap
 The IMAP module(s) for PHP %{php_fullver}.
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 
 %package -n php%{php_fullver}-pspell
 Summary:        pspell module(s) for PHP %{php_fullver}
@@ -381,7 +399,7 @@ Requires:       php%{php_fullver}-common = %{version}-%{release}
 %description -n php%{php_fullver}-pspell
 The pspell module(s) for PHP %{php_fullver}.
 %endif
-%if %{php_branch} == 83 && %{with opcache}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with opcache}
 
 %package -n php%{php_fullver}-opcache
 Summary:        Zend OpCache module(s) for PHP %{php_fullver}
@@ -389,32 +407,59 @@ Requires:       php%{php_fullver}-common = %{version}-%{release}
 %description -n php%{php_fullver}-opcache
 The Zend OpCache module(s) for PHP %{php_fullver}.
 %endif
+%if (%{php_branch} == 74) && %{with json}
+
+%package -n php%{php_fullver}-json
+Summary:        JSON module(s) for PHP %{php_fullver}
+Requires:       php%{php_fullver}-common = %{version}-%{release}
+%description -n php%{php_fullver}-json
+The JSON module(s) for PHP %{php_fullver}.
+%endif
 
 %prep
 %autosetup -n php-%{php_version}
+%if %{php_branch} == 74
+tar xJf %{SOURCE1}
+while read -r p rest; do
+  case "$p" in
+    ''|\#*) continue ;;
+    0007-php-5.4.7-libdb.patch|0010-qdbm-is-usr_include_qdbm.patch|0011-session_save_path.patch|0012-php-fpm-man-section-and-cleanup.patch|0016-temporary-path-fixes-for-multiarch.patch|0023-expose_all_built_and_installed_apis.patch|0027-php-5.4.8-ldap_r.patch|0032-Add-patch-to-install-php7-module-directly-to-APXS_LI.patch|0040-libtool2.2.patch|0041-Include-all-libtool-files-from-phpize.m4.patch|0042-In-phpize-also-copy-config.guess-config.sub-ltmain.s.patch|0044-Show-packaging-credits.patch|0045-Allow-printing-credits-buffer-larger-than-4k.patch|0046-Don-t-close-the-credits-buffer-file-descriptor-too-e.patch) continue ;;
+  esac
+  patch -p1 --no-backup-if-mismatch -s < debian/patches/$p || exit 1
+done < debian/patches/series
+# net-snmp 5.9 on Fedora and EL is built without DES; PHP 7.4's ext/snmp does not compile then.
+patch -p1 --no-backup-if-mismatch -s < %{SOURCE2} || exit 1
+# openSUSE Leap's libgd header has no GD_FLIP_* constants.
+patch -p1 --no-backup-if-mismatch -s < %{SOURCE3} || exit 1
+%endif
 
 # Teach the build the Ondrej/Sury versioned PHP API:
 #   php-config --phpapi   <ZEND_MODULE_API_NO>[-zts]
 #   php-config --include-dir  /usr/include/php/<api>[-zts]
 #   phpize build directory    /usr/lib/php/<api>[-zts]/build
 # EXTENSION_DIR keeps the bare ZEND_MODULE_API_NO; configure.ac appends -zts itself.
+# PHP 7.4 already carries this through Sury's extension_api patch.
 %if %{php_branch} == 83
 sed -i \
   -e 's|^\(ZEND_MODULE_API_NO=.*\)$|\1\nDEBIAN_PHP_API=$ZEND_MODULE_API_NO\nif test "$PHP_THREAD_SAFETY" = "yes"; then\n  DEBIAN_PHP_API=$DEBIAN_PHP_API-zts\nfi|' \
   -e 's|^\(PHP_SUBST_OLD(\[\?EXTENSION_DIR\]\?)\)$|PHP_SUBST_OLD(DEBIAN_PHP_API)\n\1|' \
   configure.ac
 %else
+%if %{php_branch} == 85
 sed -i \
   -e 's|^\(ZEND_MODULE_API_NO=.*\)$|\1\nDEBIAN_PHP_API=$ZEND_MODULE_API_NO%{?php_zts:-zts}|' \
   -e 's|^\(PHP_SUBST_OLD(\[\?EXTENSION_DIR\]\?)\)$|PHP_SUBST_OLD(DEBIAN_PHP_API)\n\1|' \
   configure.ac
+%endif
 %endif
 
 # buildconf needs only autoconf; the tarball ships the generated scanners.
 ./buildconf --force
 
 sed -i 's|^include_dir="@includedir@/php"$|include_dir="@includedir@/php/%{php_apiver}"|' scripts/php-config.in
-sed -i 's|^php_sapis="@PHP_INSTALLED_SAPIS@"$|php_sapis="@PHP_INSTALLED_SAPIS@"\nphpapi="@DEBIAN_PHP_API@"|' scripts/php-config.in
+if ! grep -q '^phpapi=' scripts/php-config.in; then
+  sed -i 's|^php_sapis="@PHP_INSTALLED_SAPIS@"$|php_sapis="@PHP_INSTALLED_SAPIS@"\nphpapi="@DEBIAN_PHP_API@"|' scripts/php-config.in
+fi
 sed -i 's|^php_sapis="@PHP_INSTALLED_SAPIS@"$|php_sapis="cli cgi fpm phpdbg litespeed embed apache2handler"|' scripts/php-config.in
 sed -i 's|^phpdir="`eval echo @libdir@`/build"$|phpdir="%{php_builddir}"|; s|^includedir="`eval echo @includedir@`/php"$|includedir="%{php_incdir}"|' scripts/phpize.in
 sed -i 's|^phpincludedir = \$(includedir)/php$|phpincludedir = %{php_incdir}|; s|^phpbuilddir = \$(libdir)/build$|phpbuilddir = %{php_builddir}|' scripts/Makefile.frag
@@ -441,10 +486,17 @@ export EXTENSION_DIR=%{php_extdir}
 # last -O wins, so appending overrides the -O2 from %{optflags}.
 CFLAGS="${CFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
 CXXFLAGS="${CXXFLAGS:-%{optflags}} -O3 -fno-plt -fno-semantic-interposition"
+%if %{php_branch} == 74
+# PHP 7.4 predates the current compiler warnings (implicit function declarations,
+# strict prototypes) and needs C++17 for ICU >= 75; these are the flags Sury's
+# php7.4 debian/rules uses.
+CFLAGS="$CFLAGS -std=gnu99 -Wno-error=incompatible-pointer-types -Wno-error=strict-prototypes -Wno-deprecated-declarations -fno-strict-aliasing -fsigned-char"
+CXXFLAGS="$CXXFLAGS -std=c++17 -fpermissive -Wno-deprecated-declarations -fno-strict-aliasing -fsigned-char"
+%endif
 export CFLAGS CXXFLAGS
 
 PHP_COMMON_CONFIG="--prefix=%{_prefix} --with-libdir=%{_lib} --libdir=%{php_libdir} --libexecdir=%{php_libdir} --datadir=%{php_datadir} --program-suffix=%{php_fullver} --sysconfdir=/etc --localstatedir=/var --mandir=%{_mandir} --disable-all --disable-debug --disable-rpath --disable-static --disable-dtrace --with-pic --with-layout=GNU --without-pear --enable-filter --with-openssl --with-password-argon2 --with-external-pcre --with-libxml --enable-session --with-sodium --with-zlib"
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 PHP_COMMON_CONFIG="$PHP_COMMON_CONFIG --with-zlib-dir=%{_prefix}"
 %endif
 if [ -n "%{?php_zts}" ]; then
@@ -453,7 +505,7 @@ fi
 
 # Shared extensions are compiled once, in the CLI build; the other SAPIs build PHP core only.
 EXT_CONFIG="--enable-bcmath=shared --with-bz2=shared --with-curl=shared --enable-dba=shared --without-gdbm --with-lmdb --enable-inifile --enable-flatfile --with-enchant=shared --with-gmp=shared --enable-intl=shared --with-ldap=shared --with-ldap-sasl --enable-mbstring=shared --enable-mbregex --enable-pdo=shared --enable-mysqlnd=shared --enable-mysqlnd-compression-support --with-mysqli=shared,mysqlnd --with-mysql-sock=/var/run/mysqld/mysqld.sock --with-pdo-mysql=shared,mysqlnd --with-unixODBC=shared --with-pdo-odbc=shared,unixODBC,%{_prefix} --with-pgsql=shared --with-pdo-pgsql=shared --with-sqlite3=shared --with-pdo-sqlite=shared --with-snmp=shared --enable-soap=shared --with-tidy=shared --with-xsl=shared --enable-dom=shared --enable-simplexml=shared --enable-xml=shared --enable-xmlreader=shared --enable-xmlwriter=shared --with-zip=shared --with-ffi=shared --enable-ftp=shared --with-gettext=shared --with-iconv=shared --enable-phar=shared --enable-posix=shared --enable-shmop=shared --enable-sockets=shared --enable-sysvmsg=shared --enable-sysvsem=shared --enable-sysvshm=shared --enable-tokenizer=shared --enable-exif=shared --enable-calendar=shared --enable-ctype=shared --enable-fileinfo=shared --enable-gd=shared --with-external-gd"
-%if %{php_branch} == 83
+%if %{php_branch} == 83 || %{php_branch} == 74
 EXT_CONFIG="$EXT_CONFIG --with-db4"
 %else
 EXT_CONFIG="$EXT_CONFIG --without-db4"
@@ -467,11 +519,14 @@ EXT_CONFIG="$EXT_CONFIG --with-pdo-dblib=shared"
 %if %{php_branch} == 83 && %{with imap}
 EXT_CONFIG="$EXT_CONFIG --with-imap=shared --with-kerberos --with-imap-ssl=yes"
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 EXT_CONFIG="$EXT_CONFIG --with-pspell=shared"
 %endif
-%if %{php_branch} == 83 && %{with opcache}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with opcache}
 EXT_CONFIG="$EXT_CONFIG --enable-opcache --enable-huge-code-pages"
+%endif
+%if %{php_branch} == 74
+EXT_CONFIG="$EXT_CONFIG --enable-json=shared"
 %endif
 
 build_sapi() {
@@ -546,9 +601,11 @@ install -Dm644 %{_builddir}/build-fpm/sapi/fpm/php-fpm.8 %{buildroot}%{_mandir}/
 install -Dm644 %{_builddir}/build-fpm/sapi/fpm/status.html %{buildroot}%{php_datadir}/fpm/status.html
 install -Dm644 %{_builddir}/build-fpm/sapi/fpm/php-fpm.conf %{buildroot}/etc/php/%{php_fullver}/fpm/php-fpm.conf
 install -Dm644 %{_builddir}/build-fpm/sapi/fpm/www.conf %{buildroot}/etc/php/%{php_fullver}/fpm/pool.d/www.conf
+# The 7.4 template leaves error_log uncommented with the @PHP_*_VERSION@ placeholders
+# unexpanded, so the ';' is optional in both patterns.
 sed -i \
-  -e 's|^;pid = .*|pid = /run/php/php%{php_fullver}-fpm.pid|' \
-  -e 's|^;error_log = .*|error_log = /var/log/php%{php_fullver}-fpm.log|' \
+  -e 's|^;*pid = .*|pid = /run/php/php%{php_fullver}-fpm.pid|' \
+  -e 's|^;*error_log = .*|error_log = /var/log/php%{php_fullver}-fpm.log|' \
   -e 's|^include=.*|include=/etc/php/%{php_fullver}/fpm/pool.d/*.conf|' \
   %{buildroot}/etc/php/%{php_fullver}/fpm/php-fpm.conf
 sed -i \
@@ -594,11 +651,17 @@ ln -sf %{_bindir}/php-cgi%{php_fullver} %{buildroot}%{_libdir}/cgi-bin/php%{php_
 # PHPDBG and LiteSpeed
 install -Dm755 %{_builddir}/build-phpdbg/sapi/phpdbg/phpdbg %{buildroot}%{_bindir}/phpdbg%{php_fullver}
 install -Dm644 %{_builddir}/build-phpdbg/sapi/phpdbg/phpdbg.1 %{buildroot}%{_mandir}/man1/phpdbg%{php_fullver}.1
-install -Dm755 %{_builddir}/build-litespeed/sapi/litespeed/lsphp %{buildroot}%{_bindir}/lsphp%{php_fullver}
+# PHP 7.4 names the LiteSpeed binary sapi/litespeed/php, PHP 8 sapi/litespeed/lsphp.
+lsphp=%{_builddir}/build-litespeed/sapi/litespeed/lsphp
+test -x "$lsphp" || lsphp=%{_builddir}/build-litespeed/sapi/litespeed/php
+install -Dm755 "$lsphp" %{buildroot}%{_bindir}/lsphp%{php_fullver}
 
 # Embed library and Apache module
-install -Dm755 %{_builddir}/build-embed/libs/libphp.so %{buildroot}%{php_embedlib}
-install -Dm755 %{_builddir}/build-apache2/libs/libphp.so %{buildroot}%{php_moddir}/libphp%{php_fullver}.so
+install -Dm755 %{_builddir}/build-embed/libs/%{php_sapilib} %{buildroot}%{php_embedlib}
+install -Dm755 %{_builddir}/build-apache2/libs/%{php_sapilib} %{buildroot}%{php_moddir}/libphp%{php_fullver}.so
+
+# make install leaves one static archive per shared extension (PHP 7.4 does).
+rm -f %{buildroot}%{php_extdir}/*.a
 
 # SAPI markers: phpquery/phpenmod discover a version's SAPIs from /usr/lib/php/<v>/sapi.
 for sapi in cli fpm cgi embed phpdbg litespeed apache2; do
@@ -672,15 +735,20 @@ write_ini pdo_firebird pdo_firebird 20 extension
 %if %{with sybase}
 write_ini pdo_dblib pdo_dblib 20 extension
 %endif
-%if %{php_branch} == 83 && %{with imap}
+%if (%{php_branch} == 83) && %{with imap}
 write_ini imap imap 20 extension
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 write_ini pspell pspell 20 extension
 %endif
-%if %{php_branch} == 83 && %{with opcache}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with opcache}
 write_ini opcache opcache 10 zend_extension
+%if %{php_branch} != 74
 echo 'opcache.jit=off' >> %{buildroot}/etc/php/%{php_fullver}/mods-available/opcache.ini
+%endif
+%endif
+%if (%{php_branch} == 74) && %{with json}
+write_ini json json 20 extension
 %endif
 
 %check
@@ -1269,7 +1337,7 @@ test "$(sh %{_builddir}/build-cli/scripts/php-config --lib-embed)" = "%{php_embe
 %{php_dir}/litespeed/conf.d/20-pdo_dblib.ini
 %{php_dir}/apache2/conf.d/20-pdo_dblib.ini
 %endif
-%if %{php_branch} == 83 && %{with imap}
+%if (%{php_branch} == 83) && %{with imap}
 
 %files -n php%{php_fullver}-imap
 %{php_extdir}/imap.so
@@ -1282,7 +1350,7 @@ test "$(sh %{_builddir}/build-cli/scripts/php-config --lib-embed)" = "%{php_embe
 %{php_dir}/litespeed/conf.d/20-imap.ini
 %{php_dir}/apache2/conf.d/20-imap.ini
 %endif
-%if %{php_branch} == 83 && %{with pspell}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with pspell}
 
 %files -n php%{php_fullver}-pspell
 %{php_extdir}/pspell.so
@@ -1295,7 +1363,7 @@ test "$(sh %{_builddir}/build-cli/scripts/php-config --lib-embed)" = "%{php_embe
 %{php_dir}/litespeed/conf.d/20-pspell.ini
 %{php_dir}/apache2/conf.d/20-pspell.ini
 %endif
-%if %{php_branch} == 83 && %{with opcache}
+%if (%{php_branch} == 83 || %{php_branch} == 74) && %{with opcache}
 
 %files -n php%{php_fullver}-opcache
 %{php_extdir}/opcache.so
@@ -1307,6 +1375,19 @@ test "$(sh %{_builddir}/build-cli/scripts/php-config --lib-embed)" = "%{php_embe
 %{php_dir}/phpdbg/conf.d/10-opcache.ini
 %{php_dir}/litespeed/conf.d/10-opcache.ini
 %{php_dir}/apache2/conf.d/10-opcache.ini
+%endif
+%if (%{php_branch} == 74) && %{with json}
+
+%files -n php%{php_fullver}-json
+%{php_extdir}/json.so
+%config(noreplace) %{php_dir}/mods-available/json.ini
+%{php_dir}/cli/conf.d/20-json.ini
+%{php_dir}/fpm/conf.d/20-json.ini
+%{php_dir}/cgi/conf.d/20-json.ini
+%{php_dir}/embed/conf.d/20-json.ini
+%{php_dir}/phpdbg/conf.d/20-json.ini
+%{php_dir}/litespeed/conf.d/20-json.ini
+%{php_dir}/apache2/conf.d/20-json.ini
 %endif
 
 %pre -n php%{php_fullver}-fpm

@@ -51,7 +51,10 @@ PECLS = [
     dict(name='apcu', ver='5.2.0', directive='extension', debs=[],
          rpms={'fedora': [], 'suse': [], 'rhel': []},
          opts=['--enable-apcu'], summary='APC User Cache', mods=['apcu']),
-    dict(name='igbinary', ver='3.2.16', directive='extension', debs=[],
+    # 3.2.17RC1 is the first release that compiles on PHP 8.5 (php_smart_string.h ->
+    # zend_smart_string.h); 3.2.16 fails with "ext/standard/php_smart_string.h: No such
+    # file or directory" on the 8.5 flavors.
+    dict(name='igbinary', ver='3.2.17RC1', directive='extension', debs=[],
          rpms={'fedora': [], 'suse': [], 'rhel': []},
          opts=['--enable-igbinary'], summary='igbinary serializer for PHP',
          mods=['igbinary']),

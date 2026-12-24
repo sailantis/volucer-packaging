@@ -44,10 +44,20 @@ architectures:
 php_versions:
   - "8.3"
   - "8.5"
+  # 7.4 is an RPM-only, NTS-only branch for users hosting older projects. It is independent of
+  # Volucer: no plugin and no PECL packages are built for it.
+  - "7.4"
 
 flavours:
   - nts
   - zts
+
+# Flavour restrictions: 7.4 exists as an RPM-only NTS build (no .dsc, so OBS excludes it on the
+# Ubuntu/Debian repositories), and its zts flavor does not exist anywhere.
+php_flavour_exceptions:
+  "7.4":
+    flavours: [nts]
+    families: [fedora, opensuse, sles, el]
 
 targets:
   - family: ubuntu

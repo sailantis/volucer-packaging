@@ -8,6 +8,16 @@
     <param name="url">https://www.php.net/distributions/php-8.3.38.tar.xz</param>
     <param name="filename">php-8.3.38.tar.xz</param>
   </service>
+  <!-- PHP 7.4 is RPM-only (no .dsc): the tarball and Ondrej Sury's php7.4 debian/ directory,
+       which is where the 7.4 maintenance patches live. -->
+  <service name="download_url">
+    <param name="url">https://www.php.net/distributions/php-7.4.33.tar.xz</param>
+    <param name="filename">php-7.4.33.tar.xz</param>
+  </service>
+  <service name="download_url">
+    <param name="url">https://packages.sury.org/php/pool/main/p/php7.4/php7.4_7.4.33-43+debsuryorg24.04.1+1.debian.tar.xz</param>
+    <param name="filename">debian.7.4-24.04.1.tar.xz</param>
+  </service>
 
   <!-- Ondrej Sury's debian/ directories, one per target suite. They carry the debian
        packaging (rules, control.in, patches, maintainer scripts) for each suite tag. -->

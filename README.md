@@ -25,12 +25,20 @@ available as `php<v>[-zts]-*` packages.**
 | Family | deb/rpm source | Flavors |
 |---|---|---|
 | Ubuntu, Debian | `php` built from Ondřej Surý's `debian.tar.xz` from our own sources | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` |
-| Fedora, openSUSE, SLES 16, EL | `php` built from our own RPM recipe (`body.inc` + thin specs) | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` |
+| Fedora, openSUSE, SLES 16, EL | `php` built from our own RPM recipe (`body.inc` + thin specs) | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts`, `7.4-nts` |
 | Alpine | Alpine `php85`/`php83` (native layout) | optional `php85-zts` APK |
 
 NTS follows Ondřej's structure (`/etc/php/8.5/...`, `php8.5-cli`, `php8.5-fpm`, ...).
 ZTS is the same structure with a `-zts` suffix (`/etc/php/8.5-zts/...`, `php8.5-zts-*`,
 `/usr/lib/php/<zend-api>-zts`). Alpine keeps its native `php85` layout.
+
+PHP 7.4 is an extra, NTS-only branch for users hosting older projects. It exists in the RPM
+repositories only: PHP 7.4 reached end of life before 8.5, so Ubuntu/Debian users get 7.4 from
+Ondřej's PPA and from the distribution. The RPM `7.4-nts` flavor is built from the plain
+`php-7.4.33.tar.xz` plus Ondřej's `php7.4` `debian/` directory (the only place 7.4 still gets
+maintenance patches), with his packaging-specific patches left out — see `SKIP74` in
+`gen_body.py`. It is independent of Volucer and has no `volucer-php-plugin` or PECL companion. No
+`.dsc` exists for it, so OBS reports `7.4-nts` as excluded on the Ubuntu/Debian repositories.
 
 Remi's repository (`/opt/remi/php85`) is not used as a dependency or path model.
 
@@ -64,12 +72,12 @@ the SLE 16 base.
 | `volucer` | server binary | all |
 | `volucer-packaging-scripts` | shared scripts | all |
 | `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
-| `php` | our complete PHP stack in the Ondřej layout, multibuild flavors `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` (cli, fpm, cgi, phpdbg, litespeed, embed, apache module, dev, every extension as its own package) | rpm repositories: Fedora, openSUSE, SLES 16, EL. Ubuntu/Debian use Ondřej's packaging (the same `php` package builds from his `debian.tar.xz`) |
+| `php` | our complete PHP stack in the Ondřej layout, multibuild flavors `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts`, `7.4-nts` (cli, fpm, cgi, phpdbg, litespeed, embed, apache module, dev, every extension as its own package) | rpm repositories: Fedora, openSUSE, SLES 16, EL. Ubuntu/Debian use Ondřej's packaging (the same `php` package builds from his `debian.tar.xz`) |
 | `php-<ext>` | one PECL extension package per module (`php-redis`, `php-apcu`, `php-igbinary`, `php-msgpack`, `php-mongodb`, `php-imagick`, `php-xdebug`, `php-uuid`, `php-yaml`, `php-memcached`, `php-swoole`), multibuild with the same four flavors | all |
 
 Ubuntu/Debian PHP is built from Ondřej Surý's `debian.tar.xz` per suite, downloaded into the
 `php` package's `_service`; `_multibuild` selects the `8.5-nts` / `8.5-zts` / `8.3-nts` /
-`8.3-zts` flavor, and `build.script` rewrites the source name and `phpapi` for the ZTS
+`8.3-zts` / `7.4-nts` flavor, and `build.script` rewrites the source name and `phpapi` for the ZTS
 flavors. Nothing depends on `packages.sury.org` or `ppa:ondrej/php` at build time, so the
 packages are self-contained and available for every suite. No Remi repository is used.
 
@@ -90,6 +98,47 @@ metadata is portable, so only the repository config and DNS change.
 
 Alpine APKs are built in GitHub Actions and can be hosted on GitHub Pages or a CDN under a
 custom domain such as `https://apk.volucer.dev/`.
+
+## Maintenance
+
+OBS is a build service, not a CDN: it publishes only through `download.opensuse.org` (and its
+mirror network), rebuilds a package when a source file changes, and has no concept of a release.
+Keeping the repositories current is therefore our job, and it consists of three recurring tasks:
+
+1. **Upstream versions.** PHP releases (8.5.x, 8.3.x) mean bumping `_service` and the thin specs
+   of `php` and `volucer-php-plugin`, plus the PECL versions in `scripts/gen-pecl.py`; PECL
+   releases mean running `gen-pecl.py` and pushing the regenerated packages. Both are a single
+   edit and a `osc ci`/`git push`; the packages rebuild against all 13 repositories and
+   both architectures on their own.
+2. **PECL compatibility.** A new PHP branch can drop an extension (as igbinary 3.2.16 was
+   incompatible with 8.5), so the generator carries one version per module; when a module does
+   not build, it is bumped in the table and the package regenerated.
+3. **Drift.** `_service` downloads the upstream tarballs and Ondřej's `debian.tar.xz`, so builds
+   always re-run those services instead of reusing stale sources; the `trigger-obs.yml` workflow
+   re-triggers rebuilds after a push so the matrix is rebuilt on demand.
+
+`.github/workflows/trigger-obs.yml` triggers the rebuilds, and the OBS web UI (or `osc results`)
+is the monitoring surface: an `unresolvable` or `failed` package shows up there.
+
+## Public mirrors
+
+OBS is not designed as a public package archive: `download.opensuse.org` is a build-service
+publishing point with rate limits and no guarantee about content or uptime. The repository
+configuration packages point at `base_url` in `targets.yml`, so a mirror is a matter of moving
+files and changing one URL:
+
+- **Now:** `volucer-release` points at `https://download.opensuse.org/repositories/home:/sailantis/`.
+  This works for users today, without any hosting infrastructure.
+- **Mirror:** a scheduled workflow `rsync`s each published repository tree
+  (`download.opensuse.org/repositories/home:/sailantis/<repo>/`, including `repodata/` and
+  `Packages.gz`/`Release` metadata) to object storage (e.g. Cloudflare R2 or S3) or a VPS behind
+  `https://repo.volucer.dev/`. The metadata is static and portable, so nothing but `base_url`
+  in `targets.yml` and the repository file in `volucer-release` changes for users.
+- **APKs:** GitHub Pages / the same CDN under `https://apk.volucer.dev/`.
+
+Until the mirror exists, keep `mirror_url` empty in `targets.yml`; the release package then only
+installs the OBS URL. Mirroring is also the right moment to sign our own repository metadata
+(OBS already signs its own, and signatures break when files are copied without the keyring).
 
 ## OBS build mechanics
 
@@ -126,7 +175,8 @@ obs/
   packages/
     rust-toolchain/                 Rust 1.99.1 toolchain (static.rust-lang.org) for build jobs
     volucer/                        server package: spec, debian/, systemd unit
-    php/                            complete PHP stack (multibuild: 8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts)
+    php/                            complete PHP stack (multibuild: 8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts,
+                                    7.4-nts)
                                     deb: sury debian.tar.xz + build.script; rpm: body.inc + thin specs
     php-<ext>/                      11 PECL extension packages (redis, apcu, igbinary, msgpack,
                                     mongodb, imagick, xdebug, uuid, yaml, memcached, swoole)

@@ -16,13 +16,13 @@
 %global _lto_cflags %{nil}
 
 Name:           php%{php_fullver}-igbinary
-Version:        3.2.16
+Version:        3.2.17RC1
 Release:        1%{?dist}
 Summary:        igbinary serializer for PHP
 
 License:        PHP-3.01 and MIT and BSD-3-Clause
 URL:            https://pecl.php.net/package/igbinary
-Source0:        igbinary-3.2.16.tgz
+Source0:        igbinary-3.2.17RC1.tgz
 
 BuildRequires:  gcc gcc-c++ make autoconf pkgconf-pkg-config
 BuildRequires:  php%{php_fullver}-devel
@@ -38,7 +38,7 @@ BuildRequires:  php%{php_fullver}-common
 igbinary serializer for PHP, built for PHP %{php_fullver} in the Ondrej Sury layout.
 
 %prep
-%autosetup -n igbinary-3.2.16
+%autosetup -n igbinary-3.2.17RC1
 
 %build
 export EXTENSION_DIR=%{php_extdir}
@@ -85,5 +85,5 @@ done
 %{php_dir}/apache2/conf.d/*
 
 %changelog
-* Wed Dec 23 2026 Sailantis <noreply@sailantis.dev> - 3.2.16-1
+* Wed Dec 23 2026 Sailantis <noreply@sailantis.dev> - 3.2.17RC1-1
 - Initial package

@@ -1,0 +1,22 @@
+Subject: Fix gd build when the system libgd header lacks the GD_FLIP_* constants
+
+PHP 7.4 registers IMG_FLIP_* from GD_FLIP_* in ext/gd/gd.c, but openSUSE Leap's
+libgd 2.3.3 header declares the gdImageFlip* functions without defining the
+constants. Use the values PHP 8 uses (PHP_GD_FLIP_*).
+
+--- a/ext/gd/gd.c
++++ b/ext/gd/gd.c
+@@ -57,6 +57,13 @@
+ 
+ # include "gd_compat.h"
+ 
++/* libgd 2.3.3 declares the flip functions but not always the constants PHP 7.4
++   registers for IMG_FLIP_* (openSUSE Leap ships a gd.h without them). */
++#ifndef GD_FLIP_HORINZONTAL
++# define GD_FLIP_HORINZONTAL 1
++# define GD_FLIP_VERTICAL 2
++# define GD_FLIP_BOTH 3
++#endif
+ 
+ static int le_gd, le_gd_font;
+ 
