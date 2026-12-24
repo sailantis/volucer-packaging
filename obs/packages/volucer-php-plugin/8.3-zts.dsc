@@ -3,6 +3,6 @@ Source: volucer-php-plugin-8.3-zts
 Version: 0.10.0~rc.3-1
 Maintainer: Sailantis <noreply@sailantis.dev>
 Architecture: any
-Build-Depends: debhelper-compat (= 13), rust-toolchain, gcc, g++, make, php8.3-zts-cli, php8.3-zts-dev
+Build-Depends: debhelper-compat (= 13), rust-toolchain, volucer-packaging-scripts, gcc, g++, make, php8.3-zts-cli, php8.3-zts-dev, libphp8.3-zts-embed
 DEBTRANSFORM-TAR: volucer-php-plugin-0.10.0~rc.3.tar.gz
 OBS-DCH-RELEASE: 1

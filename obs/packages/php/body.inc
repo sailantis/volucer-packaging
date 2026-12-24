@@ -83,7 +83,7 @@
 
 Name:           php%{php_fullver}
 Version:        %{php_version}
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        PHP %{php_version}%{?php_zts: (ZTS)} complete stack in the Ondrej Sury layout
 
 License:        PHP-3.01 and Zend-2.0 and BSD-3-Clause and MIT
@@ -592,6 +592,12 @@ install -d %{buildroot}%{_unitdir} %{buildroot}%{_tmpfilesdir}
 
 # CLI build: php, phar, phpize, php-config, headers, shared modules and the phpize build dir.
 ( cd %{_builddir}/build-cli && make install INSTALL_ROOT=%{buildroot} )
+
+# The CLI configure only registers headers installed by the CLI SAPI. sapi/embed/php_embed.h
+# comes from the embed SAPI header list. Debian packaging merges every SAPI into one tree, so
+# the Debian php*-dev has the file; copy it here so php*-devel is complete for embedders.
+install -Dm644 %{_builddir}/php-%{php_version}/sapi/embed/php_embed.h \
+    %{buildroot}%{php_incdir}/sapi/embed/php_embed.h
 
 # php.ini, with the same hardening as the Debian/Sury packages.
 sed -e '/^expose_php = / s/On/Off/' \
@@ -1420,6 +1426,10 @@ getent passwd %{php_fpm_user} >/dev/null || \
 %systemd_postun_with_restart php%{php_fullver}-fpm.service
 
 %changelog
+* Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 3
+- php*-devel: install sapi/embed/php_embed.h so the embed SDK header set is complete
+- Release bump so the rebuilt packages replace the existing ones
+
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 2
 - PHP 8.3: backport the fixes Ondrej Sury carries on top of 8.3.38 upstream:
   the fpm_status_export_to_zval() null dereference, the SSLv3 guards for OpenSSL 4.0,

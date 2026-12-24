@@ -36,9 +36,18 @@ done
 [ -n "$DEST" ] || usage
 command -v "$PHP_CONFIG" >/dev/null || { echo "php-config not found: $PHP_CONFIG" >&2; exit 1; }
 
+prefix=$("$PHP_CONFIG" --prefix 2>/dev/null || echo /usr)
 include_dir=$("$PHP_CONFIG" --include-dir)
 lib_dir=$("$PHP_CONFIG" --lib-dir)
 embed=$("$PHP_CONFIG" --lib-embed 2>/dev/null || true)
+
+# Debian's php-config ships --lib-dir unexpanded ("${prefix}/lib/php") and an empty --lib-embed
+# (php_embed_type is never set there); the embed package installs the engine as
+# /usr/lib/libphp<major>.<minor>[-zts].so, so ${prefix} is expanded here and the prefix libdirs
+# are searched as well.
+case "$lib_dir" in
+    *'${prefix}'*) lib_dir=$(printf '%s' "$lib_dir" | sed "s|\${prefix}|${prefix}|g") ;;
+esac
 
 if [ ! -f "$include_dir/main/php.h" ]; then
     echo "no PHP headers at $include_dir/main/php.h" >&2
@@ -49,25 +58,36 @@ rm -rf "$DEST"
 mkdir -p "$DEST/include" "$DEST/lib"
 cp -a "$include_dir/." "$DEST/include/"
 
+# The shim includes sapi/embed/php_embed.h. Debian's php*-dev installs it (every SAPI shares one
+# tree); RPM's php*-devel does since the php package copies it from the embed SAPI explicitly.
+if [ ! -f "$DEST/include/sapi/embed/php_embed.h" ]; then
+    echo "sapi/embed/php_embed.h is missing from $include_dir; install the PHP devel/embed package for this branch" >&2
+    exit 1
+fi
+
+major_minor=$("$PHP_CONFIG" --version 2>/dev/null | cut -d. -f1-2 || true)
+api=$("$PHP_CONFIG" --phpapi 2>/dev/null || true)
+zts_suffix=
+case "$api" in *-zts) zts_suffix=-zts ;; esac
+
 engine=""
 if [ -n "$embed" ] && [ -e "$embed" ]; then
     engine=$embed
 else
-    major_minor=$("$PHP_CONFIG" --version 2>/dev/null | cut -d. -f1-2 | tr -d . || true)
-    api=$("$PHP_CONFIG" --phpapi 2>/dev/null || true)
-    zts_suffix=
-    case "$api" in *-zts) zts_suffix=-zts ;; esac
-    for candidate in libphp.so libphp.a "libphp${major_minor}${zts_suffix}.so" \
-                     "libphp${major_minor}.so" libphp.so.1; do
-        if [ -e "$lib_dir/$candidate" ]; then
-            engine=$lib_dir/$candidate
-            break
-        fi
+    search_dirs="$lib_dir $prefix/lib $prefix/lib64 $prefix/lib/x86_64-linux-gnu $prefix/lib/aarch64-linux-gnu"
+    for dir in $search_dirs; do
+        for candidate in "libphp${major_minor}${zts_suffix}.so" "libphp${major_minor}.so" \
+                         libphp.so libphp.a libphp.so.1; do
+            if [ -e "$dir/$candidate" ]; then
+                engine=$dir/$candidate
+                break 2
+            fi
+        done
     done
 fi
 
 if [ -z "$engine" ] || [ ! -e "$engine" ]; then
-    echo "no embed library found (php-config --lib-embed='${embed:-}', looked in $lib_dir)" >&2
+    echo "no embed library found (php-config --lib-embed='${embed:-}', looked in ${search_dirs:-$lib_dir})" >&2
     echo "install the PHP embed development package for this branch" >&2
     exit 1
 fi

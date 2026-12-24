@@ -171,6 +171,18 @@ run without network access, so the Rust packages are built this way:
   distribution's default flags (`body.inc` for RPM, `build.script` for DEB): an ePHPm
   microbenchmark of `htmlspecialchars` was ~30% faster than an `-O2` engine. The last `-O`
   on the compiler command line wins, so the flags are appended after the distro's `-O2`.
+- OBS expands a deb recipe's build dependencies from the `.dsc`, not from `debian.control`
+  (which `build.script` patches afterwards). The PHP headers come from `php<v>[-zts]-dev` and
+  the shared embed library from `libphp<v>[-zts]-embed`, so both, plus
+  `volucer-packaging-scripts`, must be listed in every `volucer-php-plugin` `.dsc`; otherwise
+  `dpkg-checkbuilddeps` fails with `Unmet build dependencies`.
+- `assemble-distro-sdk.sh` stages the SDK the plugin's shim compiles against. On Debian
+  `php-config --lib-embed` is empty and `--lib-dir` is the unexpanded `${prefix}/lib/php`, while
+  the embed package installs `/usr/lib/libphp<major>.<minor>[-zts].so`; the script expands
+  `${prefix}` and searches the prefix libdirs for the versioned engine name. RPM's `php*-devel`
+  installs `sapi/embed/php_embed.h` explicitly in `%install` (the CLI configure only registers
+  the CLI SAPI's headers); Debian's `php*-dev` gets it from Sury's merged install. The script
+  fails loudly if the header is missing rather than leaving the error to the C compile.
 
 ## Layout
 
