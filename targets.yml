@@ -25,6 +25,7 @@ obs:
     - volucer-packaging-scripts
     - volucer-php-plugin
     - php
+    - php-common
     - php-redis
     - php-apcu
     - php-igbinary

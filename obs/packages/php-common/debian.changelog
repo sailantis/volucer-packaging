@@ -1,0 +1,10 @@
+php-common (2:108+volucer1-1) unstable; urgency=medium
+
+  * php-common from Ondrej Sury's php-defaults (108), rebuilt by Sailantis
+    without the telemetry makefile snippet and without the deb.sury.org
+    branding file.
+  * Carries no Breaks on php8.x-common, so the Volucer php8.x-common
+    packages can be installed alongside it on Debian 13 and Ubuntu 26.04
+    (where the distribution's own php-common breaks them).
+
+ -- Sailantis <noreply@sailantis.dev>  Thu, 24 Dec 2026 00:00:00 +0000

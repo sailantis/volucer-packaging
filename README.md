@@ -73,6 +73,7 @@ the SLE 16 base.
 | `volucer-packaging-scripts` | shared scripts | all |
 | `volucer-php-plugin` | NTS and ZTS plugin packages (per flavour and PHP branch) | all |
 | `php` | our complete PHP stack in the Ondřej layout, multibuild flavors `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts`, `7.4-nts` (cli, fpm, cgi, phpdbg, litespeed, embed, apache module, dev, every extension as its own package) | rpm repositories: Fedora, openSUSE, SLES 16, EL. Ubuntu/Debian use Ondřej's packaging (the same `php` package builds from his `debian.tar.xz`) |
+| `php-common` | the shared PHP tooling (`phpenmod`/`phpdismod`, `phpquery`, `php-maintscript-helper`, `php-fpm-socket-helper`, `sessionclean`, the session-clean cron job and systemd timer) from Ondřej's `php-defaults`, without telemetry or his `Breaks` list | Ubuntu/Debian |
 | `php-<ext>` | one PECL extension package per module (`php-redis`, `php-apcu`, `php-igbinary`, `php-msgpack`, `php-mongodb`, `php-imagick`, `php-xdebug`, `php-uuid`, `php-yaml`, `php-memcached`, `php-swoole`), multibuild with the same four flavors | all |
 
 Ubuntu/Debian PHP is built from Ondřej Surý's `debian.tar.xz` per suite, downloaded into the
@@ -80,6 +81,29 @@ Ubuntu/Debian PHP is built from Ondřej Surý's `debian.tar.xz` per suite, downl
 `8.3-zts` / `7.4-nts` flavor, and `build.script` rewrites the source name and `phpapi` for the ZTS
 flavors. Nothing depends on `packages.sury.org` or `ppa:ondrej/php` at build time, so the
 packages are self-contained and available for every suite. No Remi repository is used.
+
+`php-common` is built here too, for the same reason. Debian 13 and Ubuntu 26.04 ship a
+`php-common` that `Breaks: php8.3-common` (Debian's own PHP 8.4), so their `php-common` cannot be
+installed beside our `php8.3-common`, and without it nothing can resolve `php-common` for 8.3.
+Ondřej's `php-defaults` tarball (the same `phpenmod`, `phpquery`, `php-maintscript-helper`,
+`php-fpm-socket-helper`, `sessionclean`, `/etc/cron.d/php`, systemd timer and maintainer scripts
+the distribution ships) is rebuilt as `php-common 2:108+volucer1` with three changes:
+`Breaks` is dropped entirely, so it neither conflicts with our `php8.x-common` nor with distro
+metapackages such as `php-imap`; his `php-common.mk` (which defines the telemetry host/port for
+the PHP build) is not installed, so the engine stays telemetry-free even though our `php-common`
+is a build dependency of our `php`; and `/usr/lib/php/packaging` (his deb.sury.org branding) is
+left out. `debtransform` extracts the `.tar.xz` as the quilt orig tarball and overlays our flat
+`debian.*` files on his, so the packaging is ours while the helper scripts remain his. Ubuntu
+22.04/24.04 and Debian 12 do not need it, but the same version-less `php-common` package builds
+for every Debian/Ubuntu repository, so the repositories all resolve the same way.
+
+`obs/project/_config` (the project's prjconf) carries one `Prefer:` for Debian 12 and 13:
+`libjpeg-turbo`'s `libjpeg62-turbo-dev` also `Provides: libjpeg-dev` there, so `php-imagick`'s
+`libmagickcore-*-dev` build dependency was an unresolved choice between two packages that pull in
+the same library. The `Prefer:` names `libjpeg-dev`; a package that needs it picks that provider
+without a `have choice` error. OBS prepends `%define _repository <repository name>` to the prjconf,
+so the `%if "%_repository" == ...` guard scopes the preference to those two repositories and
+leaves every other distribution untouched.
 
 The DEB build applies Ondřej's complete `debian/patches/series`, so every security backport he
 carries on top of an upstream release is in the Ubuntu/Debian packages. The RPM build only has
@@ -194,13 +218,15 @@ scripts/
   make-vendor-tarball.sh            vendor a Rust workspace into vendor.tar.gz for OBS
   gen-pecl.py                       regenerate the 11 PECL OBS packages from one table
 obs/
-  project/                          OBS project metadata (DoD repositories, constraints)
+  project/                          OBS project metadata and prjconf (_config)
   packages/
     rust-toolchain/                 Rust 1.99.1 toolchain (static.rust-lang.org) for build jobs
     volucer/                        server package: spec, debian/, systemd unit
     php/                            complete PHP stack (multibuild: 8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts,
                                     7.4-nts)
                                     deb: sury debian.tar.xz + build.script; rpm: body.inc + thin specs
+    php-common/                     php-common for Debian/Ubuntu (ondrej's php-defaults, without
+                                    Breaks or the telemetry makefile snippet)
     php-<ext>/                      11 PECL extension packages (redis, apcu, igbinary, msgpack,
                                     mongodb, imagick, xdebug, uuid, yaml, memcached, swoole)
     volucer-php-plugin/             plugin package per PHP branch and threading flavour

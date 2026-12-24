@@ -1,0 +1,6 @@
+# This is what the distribution's php-common ships too: the session directory
+# mode is 01733 so only root can list it.
+php-common: non-standard-dir-perm var/lib/php/sessions/ 1733 != 0755
+# Shell snippets, not to be run, but included by the other scripts
+php-common: script-not-executable usr/lib/php/php-helper
+php-common: script-not-executable usr/lib/php/php-maintscript-helper

@@ -1,0 +1,14 @@
+# OBS project configuration (prjconf) for home:sailantis.
+#
+# OBS prepends "%define _repository <repository name>" to this file, so the
+# "%if" below sees the repository being built (e.g. Debian_13), not the base
+# distribution's repository name.
+
+# libjpeg-turbo's -dev package Provides: libjpeg-dev on Debian 12 and 13, so
+# building anything against libmagickcore-*-dev (php-imagick) leaves the solver
+# with "have choice for libjpeg-dev needed by ...: libjpeg-dev
+# libjpeg62-turbo-dev". Both pull in the same library; pick the name the
+# packages actually ask for.
+%if "%_repository" == "Debian_12" || "%_repository" == "Debian_13"
+Prefer: libjpeg-dev
+%endif
