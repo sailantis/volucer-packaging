@@ -38,8 +38,19 @@ command -v "$PHP_CONFIG" >/dev/null || { echo "php-config not found: $PHP_CONFIG
 
 prefix=$("$PHP_CONFIG" --prefix 2>/dev/null || echo /usr)
 include_dir=$("$PHP_CONFIG" --include-dir)
-lib_dir=$("$PHP_CONFIG" --lib-dir)
-embed=$("$PHP_CONFIG" --lib-embed 2>/dev/null || true)
+# php-config 8.3 (Sury's 8.3 packaging) has no --lib-dir or --lib-embed: it prints its usage text
+# and exits 1, and under `set -e` the command substitution aborts before anything is staged. Read
+# the values into plain variables and drop anything that is not a path.
+php_config_query() {
+    local out
+    out=$("$PHP_CONFIG" "$1" 2>/dev/null) || return 0
+    case "$out" in
+        /*) printf '%s' "$out" ;;
+    esac
+}
+lib_dir=$(php_config_query --lib-dir)
+[ -n "$lib_dir" ] || lib_dir="$prefix/lib"
+embed=$(php_config_query --lib-embed)
 
 # Debian's php-config ships --lib-dir unexpanded ("${prefix}/lib/php") and an empty --lib-embed
 # (php_embed_type is never set there); the embed package installs the engine as
