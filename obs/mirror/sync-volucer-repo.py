@@ -283,7 +283,7 @@ def main():
         return 0
 
     os.makedirs(args.dest, exist_ok=True)
-    lock_fh = open(os.path.join(args.dest, ".sync.lock"), "w")
+    lock_fh = open("/run/volucer-repo-sync.lock", "w")
     try:
         import fcntl
 
