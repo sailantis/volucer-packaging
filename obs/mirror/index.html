@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volucer packages</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+  p.lead { margin-top: 0; color: #555; }
+  table { border-collapse: collapse; width: 100%; margin: 1.5rem 0; }
+  th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #e3e3e3; }
+  th { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: #666; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  pre { background: #f6f6f6; padding: .8rem 1rem; overflow-x: auto; border-radius: 4px; }
+  a { color: #0b5cad; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  small { color: #777; }
+</style>
+</head>
+<body>
+<h1>Volucer packages</h1>
+<p class="lead">Signed APT, DNF and zypper repositories for Volucer, its PHP plugin and the matching PHP stack, for amd64 and arm64.</p>
+
+<table>
+  <tr><th>Distribution</th><th>Repository</th></tr>
+  <tr><td>Ubuntu 22.04 / 24.04 / 26.04</td><td><a href="Ubuntu_22.04/">Ubuntu_22.04</a> · <a href="Ubuntu_24.04/">Ubuntu_24.04</a> · <a href="Ubuntu_26.04/">Ubuntu_26.04</a></td></tr>
+  <tr><td>Debian 12 / 13</td><td><a href="Debian_12/">Debian_12</a> · <a href="Debian_13/">Debian_13</a></td></tr>
+  <tr><td>Fedora 43 / 44</td><td><a href="Fedora_43/">Fedora_43</a> · <a href="Fedora_44/">Fedora_44</a></td></tr>
+  <tr><td>openSUSE Leap 16.0 / 16.1</td><td><a href="openSUSE_Leap_16.0/">openSUSE_Leap_16.0</a> · <a href="openSUSE_Leap_16.1/">openSUSE_Leap_16.1</a></td></tr>
+  <tr><td>openSUSE Tumbleweed</td><td><a href="openSUSE_Tumbleweed/">openSUSE_Tumbleweed</a></td></tr>
+  <tr><td>SLES 16.0 / 16.1</td><td><a href="SLE_16.0/">SLE_16.0</a> · <a href="SLE_16.1/">SLE_16.1</a></td></tr>
+  <tr><td>AlmaLinux / Rocky 9</td><td><a href="EL_9/">EL_9</a></td></tr>
+</table>
+
+<p><small>Alpine APK packages are not published yet; use the container image or the binary release.</small></p>
+
+<h2>Install</h2>
+<p>APT (Ubuntu, Debian; substitute the directory for your release):</p>
+<pre>sudo install -d -m 755 /etc/apt/keyrings
+sudo curl -fsSL https://repo.sailantis.dev/Ubuntu_24.04/Release.key -o /etc/apt/keyrings/volucer.asc
+echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.sailantis.dev/Ubuntu_24.04/ ./" \
+  | sudo tee /etc/apt/sources.list.d/volucer.list
+sudo apt update
+sudo apt install volucer</pre>
+
+<p>DNF (Fedora, EL):</p>
+<pre>sudo curl -fsSL https://repo.sailantis.dev/Fedora_44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+sudo tee /etc/yum.repos.d/volucer.repo &lt;&lt;'EOF'
+[volucer]
+name=Volucer
+baseurl=https://repo.sailantis.dev/Fedora_44/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+EOF
+sudo dnf install volucer</pre>
+
+<p>zypper (openSUSE, SLES):</p>
+<pre>sudo rpm --import https://repo.sailantis.dev/openSUSE_Tumbleweed/repodata/repomd.xml.key
+sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
+sudo zypper refresh
+sudo zypper install volucer</pre>
+
+<p><small>Metadata is signed with the <code>home:sailantis OBS Project</code> key, also available in every repository as <code>Release.key</code> / <code>repodata/repomd.xml.key</code>. Source: <a href="https://github.com/sailantis/volucer-packaging">sailantis/volucer-packaging</a>.</small></p>
+</body>
+</html>
