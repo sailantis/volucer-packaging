@@ -27,6 +27,9 @@ Source0:        imagick-3.8.1.tgz
 BuildRequires:  gcc gcc-c++ make autoconf pkgconf-pkg-config
 BuildRequires:  php%{php_fullver}-devel
 BuildRequires:  php%{php_fullver}-common
+%if 0%{?rhel} && "%_repository" == "EL_9"
+ExcludeArch: aarch64
+%endif
 %if 0%{?fedora}
 BuildRequires:  ImageMagick-devel
 %endif

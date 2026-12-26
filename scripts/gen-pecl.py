@@ -118,6 +118,17 @@ PECLS = [
 ]
 
 
+# Architectures to exclude, keyed by extension name: list of (repository, arch).
+# EL_9 aarch64: OBS's download-on-demand index for Fedora:EPEL:9 aarch64 is frozen at
+# ImageMagick 6.9.13.56 (upstream now serves 6.9.13.63), so imagick's ImageMagick-devel
+# BuildRequires can never be downloaded and every flavor stays "blocked". Excluding the arch
+# makes OBS report the flavor as excluded instead; EL_9 x86_64 and all other repositories
+# still build imagick.
+ARCH_EXCLUSIONS = {
+    'imagick': [('EL_9', 'aarch64')],
+}
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', newline='\n') as fh:
@@ -293,6 +304,17 @@ def gen_build_script(p):
         'exec dpkg-buildpackage -us -uc "$@"\n'
         % dict(name=p['name'], ver=p['ver']))
 
+def gen_rpm_excludearch(p):
+    # OBS prepends "%define _repository <repository name>" to the build configuration for the
+    # repository being built, so the guard scopes the exclusion to the named repository.
+    out = ''
+    for repo, arch in ARCH_EXCLUSIONS.get(p['name'], []):
+        out += ('%%if 0%%{?rhel} && "%%_repository" == "%s"\n'
+                'ExcludeArch: %s\n'
+                '%%endif\n' % (repo, arch))
+    return out
+
+
 def gen_rpm_body(p):
     mods = ' '.join(p['mods'])
     opts = ' '.join(p['opts'])
@@ -331,7 +353,7 @@ Source0:        %(name)s-%(ver)s.tgz
 BuildRequires:  gcc gcc-c++ make autoconf pkgconf-pkg-config
 BuildRequires:  php%%{php_fullver}-devel
 BuildRequires:  php%%{php_fullver}-common
-%%if 0%%{?fedora}
+%(excludearch)s%%if 0%%{?fedora}
 %(br_fedora)s%%endif
 %%if 0%%{?rhel}
 %(br_rhel)s%%endif
@@ -388,6 +410,7 @@ done
 ''' % dict(name=p['name'], ver=p['ver'], summary=p['summary'], opts=opts,
            sapis=' '.join(SAPIS), mods=mods, directive=p['directive'],
            br_fedora=br['fedora'], br_suse=br['suse'], br_rhel=br['rhel'],
+           excludearch=gen_rpm_excludearch(p),
            conffiles='\n'.join('%%{php_dir}/%s/conf.d/*' % s for s in SAPIS))
 
 

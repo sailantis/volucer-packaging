@@ -40,6 +40,15 @@ maintenance patches), with his packaging-specific patches left out — see `SKIP
 `gen_body.py`. It is independent of Volucer and has no `volucer-php-plugin` or PECL companion. No
 `.dsc` exists for it, so OBS reports `7.4-nts` as excluded on the Ubuntu/Debian repositories.
 
+`php-imagick` is excluded on `EL_9` aarch64 for now (`ARCH_EXCLUSIONS` in `gen-pecl.py`, which
+emits a `%_repository`-guarded `ExcludeArch: aarch64` into its `body.inc`). OBS's
+download-on-demand index for `Fedora:EPEL:9` aarch64 is frozen at ImageMagick 6.9.13.56, while
+upstream serves 6.9.13.63, so the `ImageMagick-devel` build dependency cannot be downloaded and
+all four flavors sit in `blocked` ("downloading 3 dod packages"). `ExcludeArch` makes OBS report
+them as `excluded` instead. `EL_9` x86_64 (ImageMagick already cached) and every other
+repository and architecture still build `php-imagick`; remove the `ARCH_EXCLUSIONS` entry once
+the EPEL index is refreshed.
+
 Remi's repository (`/opt/remi/php85`) is not used as a dependency or path model.
 
 ## OBS project and repositories
