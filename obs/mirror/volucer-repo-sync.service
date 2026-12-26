@@ -1,0 +1,13 @@
+[Unit]
+Description=Mirror the published home:sailantis OBS repositories
+Documentation=https://github.com/sailantis/volucer-packaging
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sync-volucer-repo.py
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

@@ -117,23 +117,66 @@ already has the first two upstream and ships the icon inline; 7.4 gets the whole
 When a new upstream release lands, check his series for patches that are not upstream yet and
 add them (or drop them once upstream has the fix).
 
-OBS publishes signed APT and DNF repositories under `download.opensuse.org`:
+OBS publishes the signed APT and DNF repositories under
+`https://download.opensuse.org/repositories/home:/sailantis/<repository>/`. Users install from
+our own mirror `https://repo.sailantis.dev/<repository>/` (`base_url` in `targets.yml`), which
+is a copy of the same OBS-published files:
 
 ```text
-https://download.opensuse.org/repositories/home:/sailantis/xUbuntu_24.04/
-https://download.opensuse.org/repositories/home:/sailantis/Fedora_43/
-https://download.opensuse.org/repositories/home:/sailantis/openSUSE_Tumbleweed/
-https://download.opensuse.org/repositories/home:/sailantis/SLE_16.1/
-https://download.opensuse.org/repositories/home:/sailantis/EL_9/
+https://repo.sailantis.dev/Ubuntu_24.04/
+https://repo.sailantis.dev/Debian_13/
+https://repo.sailantis.dev/Fedora_44/
+https://repo.sailantis.dev/openSUSE_Tumbleweed/
+https://repo.sailantis.dev/SLE_16.1/
+https://repo.sailantis.dev/EL_9/
 ```
 
-A `volucer-release` package (deb/rpm) installs the repository file and GPG keyring pointing at
-`REPO_BASE_URL` in `targets.yml`. A CDN mirror behind a custom domain (for example
-`https://repo.volucer.dev/`) can be added later by syncing the published OBS trees; APT/DNF
-metadata is portable, so only the repository config and DNS change.
+The public names map to OBS repository names with `xUbuntu_*` -> `Ubuntu_*` (see
+`REPO_MAP` in `obs/mirror/sync-volucer-repo.py`); all other names are identical. Metadata
+paths are relative, so the rename does not change any checksum or signature. OBS's own
+`home:sailantis.repo` / `home:sailantis.list` files are not mirrored because they embed the OBS
+URL and the `xUbuntu_` paths; use the snippets below.
 
-Alpine APKs are built in GitHub Actions and can be hosted on GitHub Pages or a CDN under a
-custom domain such as `https://apk.volucer.dev/`.
+### Installing
+
+APT (Ubuntu, Debian; use the directory for your release):
+
+```sh
+sudo install -d -m 755 /etc/apt/keyrings
+sudo curl -fsSL https://repo.sailantis.dev/Ubuntu_24.04/Release.key -o /etc/apt/keyrings/volucer.asc
+echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.sailantis.dev/Ubuntu_24.04/ ./" \
+  | sudo tee /etc/apt/sources.list.d/volucer.list
+sudo apt update
+```
+
+DNF (Fedora, EL):
+
+```sh
+sudo curl -fsSL https://repo.sailantis.dev/Fedora_44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+sudo tee /etc/yum.repos.d/volucer.repo <<'EOF'
+[volucer]
+name=Volucer
+baseurl=https://repo.sailantis.dev/Fedora_44/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+EOF
+```
+
+zypper (openSUSE, SLES):
+
+```sh
+sudo rpm --import https://repo.sailantis.dev/openSUSE_Tumbleweed/repodata/repomd.xml.key
+sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
+sudo zypper refresh
+```
+
+The repository metadata is the OBS project key (`home:sailantis OBS Project`, also shipped in
+every repository as `Release.key` / `repodata/repomd.xml.key`), so the signatures verify
+unchanged against the mirror.
+
+Alpine APKs are built in GitHub Actions and can be hosted under `https://apk.sailantis.dev/`.
 
 ## Maintenance
 
@@ -156,25 +199,38 @@ Keeping the repositories current is therefore our job, and it consists of three 
 `.github/workflows/trigger-obs.yml` triggers the rebuilds, and the OBS web UI (or `osc results`)
 is the monitoring surface: an `unresolvable` or `failed` package shows up there.
 
-## Public mirrors
+## Public mirror
 
-OBS is not designed as a public package archive: `download.opensuse.org` is a build-service
-publishing point with rate limits and no guarantee about content or uptime. The repository
-configuration packages point at `base_url` in `targets.yml`, so a mirror is a matter of moving
-files and changing one URL:
+OBS is a build service, not a CDN: it publishes only through `download.opensuse.org` (a
+redirector in front of a few mirrors and the openSUSE CDN), which has rate limits and no
+guarantee about content or uptime. We therefore serve `https://repo.sailantis.dev/` ourselves:
 
-- **Now:** `volucer-release` points at `https://download.opensuse.org/repositories/home:/sailantis/`.
-  This works for users today, without any hosting infrastructure.
-- **Mirror:** a scheduled workflow `rsync`s each published repository tree
-  (`download.opensuse.org/repositories/home:/sailantis/<repo>/`, including `repodata/` and
-  `Packages.gz`/`Release` metadata) to object storage (e.g. Cloudflare R2 or S3) or a VPS behind
-  `https://repo.volucer.dev/`. The metadata is static and portable, so nothing but `base_url`
-  in `targets.yml` and the repository file in `volucer-release` changes for users.
-- **APKs:** GitHub Pages / the same CDN under `https://apk.volucer.dev/`.
+- **On the host:** `/usr/local/sbin/sync-volucer-repo.py` (from `obs/mirror/`) runs from
+  `volucer-repo-sync.timer` every 15 minutes. It lists the published files through the
+  authenticated OBS published API (`api.opensuse.org/published/home:sailantis/...`, the only
+  official per-project listing; it needs an OBS account credential in
+  `/etc/volucer-repo/obs-auth`, root-only) and downloads them from the openSUSE CDN
+  (`downloadcontent.opensuse.org`, same current files, full speed), falling back to the API.
+  The API is slow (about 10 s per listing), so all listings of a repository run in parallel.
+- **Layout:** `/var/srv/volucer-repo/<repo>/`, served by nginx (`obs/mirror/
+  nginx-volucer-repo.conf`) under `repo.sailantis.dev` and `apk.sailantis.dev`.
+  `xUbuntu_*` repositories are published under `Ubuntu_*`.
+- **What is mirrored:** runtime packages only. Debug symbols (`*-debuginfo`, `*-debugsource`,
+  `*-dbgsym`, `*.ddeb`), source packages (`src/`, `.src.rpm`, `.dsc`, `Sources`), and the
+  build-only `rust-toolchain` / `volucer-packaging-scripts` packages are skipped, which keeps
+  the tree at about 2.1 GB. OBS metadata still lists the skipped files (as on the openSUSE
+  mirrors, which strip debuginfo); package managers only fetch files they actually need.
+- **Signing:** unchanged. RPM payloads and both metadata formats are signed by OBS with the
+  project key; the key files are mirrored as-is and verify against the new URL because the
+  signatures cover checksums, not locations.
+- **Failure behaviour:** downloads go to a temp file and are renamed into place; per
+  repository, package files are fetched before metadata, so a client never sees metadata ahead
+  of the files it references. Files OBS no longer lists are removed. A failed repository is
+  logged and makes the unit fail; the previous mirror stays intact.
 
-Until the mirror exists, keep `mirror_url` empty in `targets.yml`; the release package then only
-installs the OBS URL. Mirroring is also the right moment to sign our own repository metadata
-(OBS already signs its own, and signatures break when files are copied without the keyring).
+Mirroring from `download.opensuse.org` is not official practice for a `home:` project: the
+openSUSE rsync module (`rsync.opensuse.org/buildservice-repos`) does not carry `home:sailantis`,
+and the CDN has no directory listings (403), which is why the OBS API is used for listing.
 
 ## OBS build mechanics
 

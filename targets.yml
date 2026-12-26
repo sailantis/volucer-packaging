@@ -9,10 +9,10 @@
 # else (Fedora, openSUSE, EL). ZTS is always our own php*-zts stack built in the same project.
 
 repo:
-  # Base URL for repository configuration packages. Change here when a CDN mirror is added.
-  base_url: "https://download.opensuse.org/repositories/home:/sailantis"
-  # Optional future mirror, e.g. "https://repo.volucer.dev"
-  mirror_url: ""
+  # Public mirror (https://repo.sailantis.dev/<repo>/), synced from the OBS published API.
+  base_url: "https://repo.sailantis.dev"
+  # Upstream OBS publication the mirror pulls from.
+  mirror_url: "https://download.opensuse.org/repositories/home:/sailantis"
 
 obs:
   instance: "https://build.opensuse.org"
