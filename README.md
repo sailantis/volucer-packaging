@@ -176,6 +176,14 @@ The repository metadata is the OBS project key (`home:sailantis OBS Project`, al
 every repository as `Release.key` / `repodata/repomd.xml.key`), so the signatures verify
 unchanged against the mirror.
 
+The repository directory names the release, so **after a distribution release upgrade the URL
+must be changed** to the new release's directory (APT cannot substitute a codename or version
+automatically). Ubuntu's `do-release-upgrade` disables third-party sources that are not in its
+mirror list and does not rewrite their suite, so re-run the setup command or edit
+`/etc/apt/sources.list.d/volucer.list`; on Debian the file stays untouched and would otherwise
+keep installing the old release's packages. The same applies to DNF and zypper repository
+files.
+
 Alpine APKs are built in GitHub Actions and can be hosted under `https://apk.sailantis.dev/`.
 
 ## Maintenance
