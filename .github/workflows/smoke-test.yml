@@ -18,14 +18,19 @@ jobs:
         include:
           - image: ubuntu:24.04
             arch: amd64
+            repo: Ubuntu_24.04
           - image: debian:13
             arch: amd64
+            repo: Debian_13
           - image: fedora:43
             arch: amd64
+            repo: Fedora_43
           - image: opensuse/tumbleweed
             arch: amd64
+            repo: openSUSE_Tumbleweed
           - image: almalinux:9
             arch: amd64
+            repo: EL_9
     steps:
       - uses: actions/checkout@v4
 
@@ -42,5 +47,31 @@ jobs:
                 zypper -n install curl ca-certificates
               fi
               curl -fsSL https://github.com/sailantis/volucer/releases/latest/download/install.sh | sh
+              volucer --version
+            '
+
+      - name: Install volucer from the package mirror
+        run: |
+          set -eux
+          docker run --rm --platform "linux/${{ matrix.arch }}" \
+            -e REPO="${{ matrix.repo }}" "${{ matrix.image }}" sh -euxc '
+              base=https://repo.sailantis.dev/$REPO
+              if command -v apt-get >/dev/null; then
+                apt-get update && apt-get install -y ca-certificates curl gnupg
+                install -d -m 755 /etc/apt/keyrings
+                curl -fsSL "$base/Release.key" | gpg --dearmor -o /etc/apt/keyrings/volucer.gpg
+                echo "deb [signed-by=/etc/apt/keyrings/volucer.gpg] $base/ ./" > /etc/apt/sources.list.d/volucer.list
+                apt-get update && apt-get install -y volucer
+              elif command -v dnf >/dev/null; then
+                dnf install -y ca-certificates curl
+                curl -fsSL "$base/repodata/repomd.xml.key" -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+                printf "[volucer]\nname=Volucer\nbaseurl=%s/\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer\n" "$base" > /etc/yum.repos.d/volucer.repo
+                dnf install -y volucer
+              elif command -v zypper >/dev/null; then
+                zypper -n install ca-certificates curl
+                rpm --import "$base/repodata/repomd.xml.key"
+                zypper -n addrepo -G "$base/" volucer
+                zypper -n refresh && zypper -n install volucer
+              fi
               volucer --version
             '
