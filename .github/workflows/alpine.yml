@@ -75,12 +75,12 @@ jobs:
               openssl rsa -in /home/builder/.abuild/volucer.rsa -pubout \
                 -out /home/builder/.abuild/volucer.rsa.pub
               cp /home/builder/.abuild/volucer.rsa.pub /etc/apk/keys/volucer.rsa.pub
-              cat >> /home/builder/.abuild/abuild.conf <<-EOF
-              SRCDEST=/work/distfiles
-              REPODEST=/work/out
-              PACKAGER_PRIVKEY=/home/builder/.abuild/volucer.rsa
-              PACKAGER="Sailantis <noreply@sailantis.dev>"
-              EOF
+              {
+                echo SRCDEST=/work/distfiles
+                echo REPODEST=/work/out
+                echo PACKAGER_PRIVKEY=/home/builder/.abuild/volucer.rsa
+                echo "PACKAGER=Sailantis <noreply@sailantis.dev>"
+              } >> /home/builder/.abuild/abuild.conf
 
               # Both APKBUILDs live directly under the v3.23 directory, which is also the
               # repository name abuild publishes into.
