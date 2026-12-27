@@ -53,6 +53,9 @@ jobs:
                 apk add --no-cache curl ca-certificates
               fi
               curl -fsSL https://github.com/sailantis/volucer/releases/latest/download/install.sh | sh
+              # the installer edits the shell profile; this non-login shell does not read it
+              PATH="$HOME/.local/bin:$PATH"
+              export PATH
               volucer --version
             '
 
