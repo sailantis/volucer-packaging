@@ -1,7 +1,7 @@
 name: Alpine APK
 
 # Builds the Alpine v3.23 APK repository for x86_64 and aarch64 and publishes it to
-# https://repo.sailantis.dev/alpine/v3.23/<arch>/.
+# https://repo.volucer.dev/alpine/3.23/<arch>/.
 #
 # Two APKBUILDs build in one abuild repository per architecture:
 #   alpine/php85-zts   PHP 8.5 with --enable-zts, which Alpine itself does not ship and which
@@ -10,7 +10,7 @@ name: Alpine APK
 #                      volucer-php85-zts (against php85-zts)
 #
 # The repository index and every package are signed with one persistent abuild RSA key; the
-# public half is published at https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub.
+# public half is published at https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub.
 #
 # Runs natively on both architectures (ubuntu-24.04-arm for aarch64) with Alpine in docker,
 # so no QEMU emulation is involved.
@@ -112,7 +112,7 @@ jobs:
       # Publishes every build: the APKBUILDs pin the exact versions, so a rebuild of an
       # unchanged recipe is idempotent, and a version bump on main has to reach the mirror
       # without waiting for a tag.
-      - name: Publish to repo.sailantis.dev
+      - name: Publish to repo.volucer.dev
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           DEPLOY_KEY: ${{ secrets.ALPINE_DEPLOY_KEY }}
@@ -131,7 +131,7 @@ jobs:
           ssh_cmd="ssh -i $HOME/.ssh/id_ed25519"
           rsync -av --chmod=D755,F644 -e "$ssh_cmd" \
             output/apk/ \
-            "deploy@135.181.172.120:alpine/v3.23/${{ matrix.arch }}/"
+            "deploy@135.181.172.120:alpine/3.23/${{ matrix.arch }}/"
           rsync -av --chmod=F644 -e "$ssh_cmd" \
             output/apk/volucer.rsa.pub \
             "deploy@135.181.172.120:alpine/alpine-keys/volucer.rsa.pub"

@@ -18,22 +18,22 @@ jobs:
         include:
           - image: ubuntu:24.04
             arch: amd64
-            repo: Ubuntu_24.04
+            repo: ubuntu/24.04
           - image: debian:13
             arch: amd64
-            repo: Debian_13
+            repo: debian/13
           - image: fedora:43
             arch: amd64
-            repo: Fedora_43
+            repo: fedora/43
           - image: opensuse/tumbleweed
             arch: amd64
-            repo: openSUSE_Tumbleweed
+            repo: opensuse/tumbleweed
           - image: almalinux:9
             arch: amd64
-            repo: EL_9
+            repo: el/9
           - image: alpine:3.23
             arch: amd64
-            repo: alpine/v3.23
+            repo: alpine/3.23
             flavour: apk
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
           set -eux
           docker run --rm --platform "linux/${{ matrix.arch }}" \
             -e REPO="${{ matrix.repo }}" "${{ matrix.image }}" sh -euxc '
-              base=https://repo.sailantis.dev/$REPO
+              base=https://repo.volucer.dev/$REPO
               if command -v apt-get >/dev/null; then
                 apt-get update && apt-get install -y ca-certificates curl gnupg
                 install -d -m 755 /etc/apt/keyrings
@@ -83,9 +83,9 @@ jobs:
                 zypper -n refresh && zypper -n install volucer
               elif command -v apk >/dev/null; then
                 apk add --no-cache ca-certificates curl
-                curl -fsSL https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub \
+                curl -fsSL https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub \
                   -o /etc/apk/keys/volucer.rsa.pub
-                echo "https://repo.sailantis.dev/$REPO" >> /etc/apk/repositories
+                echo "https://repo.volucer.dev/$REPO" >> /etc/apk/repositories
                 apk add --update-cache volucer volucer-php85-zts volucer-php85-nts
                 # both plugin flavours must be installable together, and each package must
                 # verify its own SUMS

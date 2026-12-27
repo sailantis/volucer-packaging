@@ -130,23 +130,26 @@ add them (or drop them once upstream has the fix).
 
 OBS publishes the signed APT and DNF repositories under
 `https://download.opensuse.org/repositories/home:/sailantis/<repository>/`. Users install from
-our own mirror `https://repo.sailantis.dev/<repository>/` (`base_url` in `targets.yml`), which
-is a copy of the same OBS-published files:
+our own mirror `https://repo.volucer.dev/<family>/<release>/` (`base_url` in `targets.yml`),
+which is a copy of the same OBS-published files:
 
 ```text
-https://repo.sailantis.dev/Ubuntu_24.04/
-https://repo.sailantis.dev/Debian_13/
-https://repo.sailantis.dev/Fedora_44/
-https://repo.sailantis.dev/openSUSE_Tumbleweed/
-https://repo.sailantis.dev/SLE_16.1/
-https://repo.sailantis.dev/EL_9/
+https://repo.volucer.dev/ubuntu/24.04/
+https://repo.volucer.dev/debian/13/
+https://repo.volucer.dev/fedora/44/
+https://repo.volucer.dev/opensuse/tumbleweed/
+https://repo.volucer.dev/sles/16.1/
+https://repo.volucer.dev/el/9/
+https://repo.volucer.dev/alpine/3.23/
 ```
 
-The public names map to OBS repository names with `xUbuntu_*` -> `Ubuntu_*` (see
-`REPO_MAP` in `obs/mirror/sync-volucer-repo.py`); all other names are identical. Metadata
-paths are relative, so the rename does not change any checksum or signature. OBS's own
-`home:sailantis.repo` / `home:sailantis.list` files are not mirrored because they embed the OBS
-URL and the `xUbuntu_` paths; use the snippets below.
+The public paths are lowercase, distro family first, then release; `REPO_MAP` in
+`obs/mirror/sync-volucer-repo.py` maps the OBS repository names (`xUbuntu_24.04`,
+`openSUSE_Leap_16.1`, ...) onto them. Metadata paths are relative, so the mapping does not
+change any checksum or signature. OBS's own `home:sailantis.repo` / `home:sailantis.list` files
+are not mirrored because they embed the OBS URL and the `xUbuntu_` paths; use the snippets
+below. The mirror used to answer on `repo.sailantis.dev` and `apk.sailantis.dev`; both now
+redirect to `repo.volucer.dev`.
 
 ### Installing
 
@@ -154,8 +157,8 @@ APT (Ubuntu, Debian; use the directory for your release):
 
 ```sh
 sudo install -d -m 755 /etc/apt/keyrings
-sudo curl -fsSL https://repo.sailantis.dev/Ubuntu_24.04/Release.key -o /etc/apt/keyrings/volucer.asc
-echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.sailantis.dev/Ubuntu_24.04/ ./" \
+sudo curl -fsSL https://repo.volucer.dev/ubuntu/24.04/Release.key -o /etc/apt/keyrings/volucer.asc
+echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.volucer.dev/ubuntu/24.04/ ./" \
   | sudo tee /etc/apt/sources.list.d/volucer.list
 sudo apt update
 ```
@@ -163,11 +166,11 @@ sudo apt update
 DNF (Fedora, EL):
 
 ```sh
-sudo curl -fsSL https://repo.sailantis.dev/Fedora_44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+sudo curl -fsSL https://repo.volucer.dev/fedora/44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
 sudo tee /etc/yum.repos.d/volucer.repo <<'EOF'
 [volucer]
 name=Volucer
-baseurl=https://repo.sailantis.dev/Fedora_44/
+baseurl=https://repo.volucer.dev/fedora/44/
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
@@ -178,16 +181,16 @@ EOF
 zypper (openSUSE, SLES):
 
 ```sh
-sudo rpm --import https://repo.sailantis.dev/openSUSE_Tumbleweed/repodata/repomd.xml.key
-sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
+sudo rpm --import https://repo.volucer.dev/opensuse/tumbleweed/repodata/repomd.xml.key
+sudo zypper addrepo -G https://repo.volucer.dev/opensuse/tumbleweed/ volucer
 sudo zypper refresh
 ```
 
 APK (Alpine 3.23):
 
 ```sh
-sudo wget -P /etc/apk/keys https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub
-echo "https://repo.sailantis.dev/alpine/v3.23" | sudo tee -a /etc/apk/repositories
+sudo wget -P /etc/apk/keys https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub
+echo "https://repo.volucer.dev/alpine/3.23" | sudo tee -a /etc/apk/repositories
 sudo apk add --update-cache volucer
 # embedded_language (the main backend) needs a ZTS module; Alpine ships no ZTS PHP, so the
 # ZTS stack comes from the same repository:
@@ -215,7 +218,7 @@ mirror list and does not rewrite their suite, so re-run the setup command or edi
 keep installing the old release's packages. The same applies to DNF and zypper repository
 files.
 
-Alpine APKs are built in GitHub Actions and published to `https://repo.sailantis.dev/alpine/`
+Alpine APKs are built in GitHub Actions and published to `https://repo.volucer.dev/alpine/`
 (see [Alpine](#alpine)).
 
 ## Maintenance
@@ -243,7 +246,7 @@ is the monitoring surface: an `unresolvable` or `failed` package shows up there.
 
 OBS is a build service, not a CDN: it publishes only through `download.opensuse.org` (a
 redirector in front of a few mirrors and the openSUSE CDN), which has rate limits and no
-guarantee about content or uptime. We therefore serve `https://repo.sailantis.dev/` ourselves:
+guarantee about content or uptime. We therefore serve `https://repo.volucer.dev/` ourselves:
 
 - **On the host:** `/usr/local/sbin/sync-volucer-repo.py` (from `obs/mirror/`) runs from
   `volucer-repo-sync.timer` every 15 minutes. It lists the published files through the
@@ -252,9 +255,9 @@ guarantee about content or uptime. We therefore serve `https://repo.sailantis.de
   `/etc/volucer-repo/obs-auth`, root-only) and downloads them from the openSUSE CDN
   (`downloadcontent.opensuse.org`, same current files, full speed), falling back to the API.
   The API is slow (about 10 s per listing), so all listings of a repository run in parallel.
-- **Layout:** `/var/srv/volucer-repo/<repo>/`, served by nginx (`obs/mirror/
-  nginx-volucer-repo.conf`) under `repo.sailantis.dev` and `apk.sailantis.dev`.
-  `xUbuntu_*` repositories are published under `Ubuntu_*`.
+- **Layout:** `/var/srv/volucer-repo/<family>/<release>/`, served by nginx (`obs/mirror/
+  nginx-volucer-repo.conf`) under `repo.volucer.dev`; the old `repo.sailantis.dev` and
+  `apk.sailantis.dev` names redirect there.
 - **What is mirrored:** runtime packages only. Debug symbols (`*-debuginfo`, `*-debugsource`,
   `*-dbgsym`, `*.ddeb`), source packages (`src/`, `.src.rpm`, `.dsc`, `Sources`), and the
   build-only `rust-toolchain` / `volucer-packaging-scripts` packages are skipped, which keeps
@@ -342,9 +345,15 @@ obs/
                                     mongodb, imagick, xdebug, uuid, yaml, memcached, swoole)
     volucer-php-plugin/             plugin package per PHP branch and threading flavour
 alpine/
-  APKBUILD                          volucer, volucer-php85-nts and optional php85-zts
+  php85-zts/                        the ZTS PHP 8.5 stack (APKBUILD, patches, fpm init/logrotate)
+  volucer/                          volucer, -openrc, -php85-nts and -php85-zts
+  alpine-keys/volucer.rsa.pub       public abuild key the APK repository is signed with
 .github/workflows/
   alpine.yml                        builds Alpine APKs for x86_64 and aarch64
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
   smoke-test.yml                    installs packages per distro/arch in containers
 ```
+
+The mirror layout is `<family>/<release>/`, e.g. `ubuntu/24.04/`, `opensuse/leap/16.1/`,
+`sles/16.0/`, `el/9/`, `alpine/3.23/`; `REPO_MAP` in `obs/mirror/sync-volucer-repo.py` does
+the mapping from OBS repository names.

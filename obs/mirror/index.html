@@ -24,31 +24,31 @@
 
 <table>
   <tr><th>Distribution</th><th>Repository</th></tr>
-  <tr><td>Ubuntu 22.04 / 24.04 / 26.04</td><td><a href="Ubuntu_22.04/">Ubuntu_22.04</a> · <a href="Ubuntu_24.04/">Ubuntu_24.04</a> · <a href="Ubuntu_26.04/">Ubuntu_26.04</a></td></tr>
-  <tr><td>Debian 12 / 13</td><td><a href="Debian_12/">Debian_12</a> · <a href="Debian_13/">Debian_13</a></td></tr>
-  <tr><td>Fedora 43 / 44</td><td><a href="Fedora_43/">Fedora_43</a> · <a href="Fedora_44/">Fedora_44</a></td></tr>
-  <tr><td>openSUSE Leap 16.0 / 16.1</td><td><a href="openSUSE_Leap_16.0/">openSUSE_Leap_16.0</a> · <a href="openSUSE_Leap_16.1/">openSUSE_Leap_16.1</a></td></tr>
-  <tr><td>openSUSE Tumbleweed</td><td><a href="openSUSE_Tumbleweed/">openSUSE_Tumbleweed</a></td></tr>
-  <tr><td>SLES 16.0 / 16.1</td><td><a href="SLE_16.0/">SLE_16.0</a> · <a href="SLE_16.1/">SLE_16.1</a></td></tr>
-  <tr><td>AlmaLinux / Rocky 9</td><td><a href="EL_9/">EL_9</a></td></tr>
-  <tr><td>Alpine 3.23</td><td><a href="alpine/v3.23/">alpine/v3.23</a></td></tr>
+  <tr><td>Ubuntu 22.04 / 24.04 / 26.04</td><td><a href="ubuntu/22.04/">ubuntu/22.04</a> · <a href="ubuntu/24.04/">ubuntu/24.04</a> · <a href="ubuntu/26.04/">ubuntu/26.04</a></td></tr>
+  <tr><td>Debian 12 / 13</td><td><a href="debian/12/">debian/12</a> · <a href="debian/13/">debian/13</a></td></tr>
+  <tr><td>Fedora 43 / 44</td><td><a href="fedora/43/">fedora/43</a> · <a href="fedora/44/">fedora/44</a></td></tr>
+  <tr><td>openSUSE Leap 16.0 / 16.1</td><td><a href="opensuse/leap/16.0/">opensuse/leap/16.0</a> · <a href="opensuse/leap/16.1/">opensuse/leap/16.1</a></td></tr>
+  <tr><td>openSUSE Tumbleweed</td><td><a href="opensuse/tumbleweed/">opensuse/tumbleweed</a></td></tr>
+  <tr><td>SLES 16.0 / 16.1</td><td><a href="sles/16.0/">sles/16.0</a> · <a href="sles/16.1/">sles/16.1</a></td></tr>
+  <tr><td>AlmaLinux / Rocky 9</td><td><a href="el/9/">el/9</a></td></tr>
+  <tr><td>Alpine 3.23</td><td><a href="alpine/3.23/">alpine/3.23</a></td></tr>
 </table>
 
 <h2>Install</h2>
 <p>APT (Ubuntu, Debian; substitute the directory for your release):</p>
 <pre>sudo install -d -m 755 /etc/apt/keyrings
-sudo curl -fsSL https://repo.sailantis.dev/Ubuntu_24.04/Release.key -o /etc/apt/keyrings/volucer.asc
-echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.sailantis.dev/Ubuntu_24.04/ ./" \
+sudo curl -fsSL https://repo.volucer.dev/ubuntu/24.04/Release.key -o /etc/apt/keyrings/volucer.asc
+echo "deb [signed-by=/etc/apt/keyrings/volucer.asc] https://repo.volucer.dev/ubuntu/24.04/ ./" \
   | sudo tee /etc/apt/sources.list.d/volucer.list
 sudo apt update
 sudo apt install volucer</pre>
 
 <p>DNF (Fedora, EL):</p>
-<pre>sudo curl -fsSL https://repo.sailantis.dev/Fedora_44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
+<pre>sudo curl -fsSL https://repo.volucer.dev/fedora/44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
 sudo tee /etc/yum.repos.d/volucer.repo &lt;&lt;'EOF'
 [volucer]
 name=Volucer
-baseurl=https://repo.sailantis.dev/Fedora_44/
+baseurl=https://repo.volucer.dev/fedora/44/
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
@@ -57,14 +57,14 @@ EOF
 sudo dnf install volucer</pre>
 
 <p>zypper (openSUSE, SLES):</p>
-<pre>sudo rpm --import https://repo.sailantis.dev/openSUSE_Tumbleweed/repodata/repomd.xml.key
-sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
+<pre>sudo rpm --import https://repo.volucer.dev/opensuse/tumbleweed/repodata/repomd.xml.key
+sudo zypper addrepo -G https://repo.volucer.dev/opensuse/tumbleweed/ volucer
 sudo zypper refresh
 sudo zypper install volucer</pre>
 
 <p>APK (Alpine):</p>
-<pre>sudo wget -P /etc/apk/keys https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub
-echo "https://repo.sailantis.dev/alpine/v3.23" | sudo tee -a /etc/apk/repositories
+<pre>sudo wget -P /etc/apk/keys https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub
+echo "https://repo.volucer.dev/alpine/3.23" | sudo tee -a /etc/apk/repositories
 sudo apk add --update-cache volucer
 # embedded_language needs the thread-safe stack; the module refuses an NTS engine:
 sudo apk add volucer-php85-zts php85-zts-embed php85-zts-openssl

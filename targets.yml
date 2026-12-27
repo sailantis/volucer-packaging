@@ -9,8 +9,8 @@
 # else (Fedora, openSUSE, EL). ZTS is always our own php*-zts stack built in the same project.
 
 repo:
-  # Public mirror (https://repo.sailantis.dev/<repo>/), synced from the OBS published API.
-  base_url: "https://repo.sailantis.dev"
+  # Public mirror (https://repo.volucer.dev/<family>/<release>/), synced from the OBS published API.
+  base_url: "https://repo.volucer.dev"
   # Upstream OBS publication the mirror pulls from.
   mirror_url: "https://download.opensuse.org/repositories/home:/sailantis"
 
@@ -104,7 +104,7 @@ targets:
   - family: alpine
     releases: ["3.23"]
     # Built by GitHub Actions (abuild), not OBS: the public OBS Alpine target is x86_64 only.
-    # One repository per release under https://repo.sailantis.dev/alpine/<release>/<arch>/,
+    # One repository per release under https://repo.volucer.dev/alpine/<release>/<arch>/,
     # signed with our own abuild key (alpine/alpine-keys/volucer.rsa.pub).
     builder: alpine-ci
     repository: alpine

@@ -7,9 +7,11 @@ the file bytes are then fetched from the openSUSE CDN
 (https://downloadcontent.opensuse.org/repositories/<project>/<repo>/...), which serves the
 same current files at full speed; the authenticated API is the fallback download host.
 
-Layout: the OBS repository names become directory names under DEST, with xUbuntu_* mapped
-to Ubuntu_* (OBS's leading x is a legacy convention, the public names are ours). Metadata
-paths inside the repositories are relative, so the rename is safe.
+Layout: OBS's repository names are build-system identifiers (xUbuntu_24.04, openSUSE_Leap_16.1,
+SLE_16.0, ...); REPO_MAP turns them into the public URLs under DEST, which are lowercase,
+distro-family first, then release: ubuntu/24.04, opensuse/leap/16.1, sles/16.0, el/9. Metadata
+paths inside the repositories are relative, so the mapping is safe. Repositories not in
+REPO_MAP (alpine, which CI publishes directly) keep their name and are not ours to sync.
 
 Only runtime packages are mirrored: debuginfo/dbgsym, source packages, build-only packages
 and OBS's own repo config files are excluded. OBS metadata still lists those, as it does on
@@ -40,11 +42,24 @@ DEFAULT_PROJECT = "home:sailantis"
 DEFAULT_DEST = "/var/srv/volucer-repo"
 AUTH_FILE = "/etc/volucer-repo/obs-auth"
 
-# OBS repository name -> directory name under DEST.
+# OBS repository name -> public path under DEST (and so under https://repo.volucer.dev/).
+# Lowercase distro family first, then release: the URL is what a user types into a repo
+# config, so it reads as a path, not as an OBS project identifier. A nested value is fine:
+# sync_repo() joins it onto DEST and creates the directory.
 REPO_MAP = {
-    "xUbuntu_22.04": "Ubuntu_22.04",
-    "xUbuntu_24.04": "Ubuntu_24.04",
-    "xUbuntu_26.04": "Ubuntu_26.04",
+    "xUbuntu_22.04": "ubuntu/22.04",
+    "xUbuntu_24.04": "ubuntu/24.04",
+    "xUbuntu_26.04": "ubuntu/26.04",
+    "Debian_12": "debian/12",
+    "Debian_13": "debian/13",
+    "Fedora_43": "fedora/43",
+    "Fedora_44": "fedora/44",
+    "openSUSE_Leap_16.0": "opensuse/leap/16.0",
+    "openSUSE_Leap_16.1": "opensuse/leap/16.1",
+    "openSUSE_Tumbleweed": "opensuse/tumbleweed",
+    "SLE_16.0": "sles/16.0",
+    "SLE_16.1": "sles/16.1",
+    "EL_9": "el/9",
 }
 
 # Subdirectories that hold packages or metadata (repocache is OBS-internal, src is source).
