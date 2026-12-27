@@ -125,7 +125,7 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJz+OoTw2jokeYMuwGILz+iY07lYXvSoDrgvj6q9o6e4 root@deimos-streamer' \
+          printf '%s\n' '135.181.172.120 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJz+OoTw2jokeYMuwGILz+iY07lYXvSoDrgvj6q9o6e4' \
             >> ~/.ssh/known_hosts
           # The deploy key is restricted on the host to `rrsync /var/srv/volucer-repo`.
           ssh_cmd="ssh -i $HOME/.ssh/id_ed25519"
