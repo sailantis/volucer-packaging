@@ -79,7 +79,7 @@ jobs:
                 echo SRCDEST=/work/distfiles
                 echo REPODEST=/work/out
                 echo PACKAGER_PRIVKEY=/home/builder/.abuild/volucer.rsa
-                echo "PACKAGER=Sailantis <noreply@sailantis.dev>"
+                echo 'PACKAGER="Sailantis <noreply@sailantis.dev>"'
               } >> /home/builder/.abuild/abuild.conf
 
               # Both APKBUILDs live directly under the v3.23 directory, which is also the
