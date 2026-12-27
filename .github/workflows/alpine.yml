@@ -1,7 +1,28 @@
 name: Alpine APK
 
+# Builds the Alpine v3.23 APK repository for x86_64 and aarch64 and publishes it to
+# https://repo.sailantis.dev/alpine/v3.23/<arch>/.
+#
+# Two APKBUILDs build in one abuild repository per architecture:
+#   alpine/php85-zts   PHP 8.5 with --enable-zts, which Alpine itself does not ship and which
+#                      Volucer's embedded_language backend requires
+#   alpine/volucer     the server plus volucer-php85-nts (against Alpine's php85) and
+#                      volucer-php85-zts (against php85-zts)
+#
+# The repository index and every package are signed with one persistent abuild RSA key; the
+# public half is published at https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub.
+#
+# Runs natively on both architectures (ubuntu-24.04-arm for aarch64) with Alpine in docker,
+# so no QEMU emulation is involved.
+
 on:
   push:
+    branches: [main]
+    paths:
+      - 'alpine/**'
+      - 'scripts/assemble-distro-sdk.sh'
+      - 'scripts/package-plugin.sh'
+      - '.github/workflows/alpine.yml'
     tags: ['v*']
   workflow_dispatch:
 
@@ -11,32 +32,103 @@ permissions:
 jobs:
   build:
     name: APK (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build APK in Alpine
+      - name: Build APKs in Alpine
+        env:
+          ALPINE_PRIVKEY: ${{ secrets.ALPINE_PRIVKEY }}
         run: |
-          set -eux
-          mkdir -p output
+          set -eu
+          if [ -z "${ALPINE_PRIVKEY:-}" ]; then
+            echo "ALPINE_PRIVKEY is not configured" >&2
+            exit 1
+          fi
+          privdir=$(mktemp -d)
+          printf '%s\n' "$ALPINE_PRIVKEY" > "$privdir/volucer.rsa"
+          chmod 600 "$privdir/volucer.rsa"
+          mkdir -p output/apk
           docker run --rm \
-            -v "$PWD:/src:ro" -v "$PWD/output:/output" \
-            --platform "linux/${{ matrix.arch == 'x86_64' && 'amd64' || 'arm64' }}" \
+            -v "$PWD:/src:ro" -v "$PWD/output:/output" -v "$privdir:/privkey:ro" \
+            -e ARCH="${{ matrix.arch }}" \
             alpine:3.23 sh -euxc '
-              apk add --no-cache alpine-sdk sudo git bash curl tar
-              adduser -D builder && echo builder ALL=\(ALL\) NOPASSWD:ALL > /etc/sudoers.d/builder
-              cp -a /src /work && cd /work/alpine
-              chown -R builder:builder /work /output
-              su builder -c "abuild-keygen -a -i -n && abuild checksum 2>/dev/null || true && abuild -r"
-              cp /home/builder/packages/*/*/*.apk /output/ || true
+              apk add --no-cache alpine-sdk bash git curl tar rsync openssl
+              apk update
+
+              # abuild refuses to run as root and signs with $PACKAGER_PRIVKEY; the public half
+              # has to be in /etc/apk/keys so the build dependencies can be installed from our
+              # own repository.
+              adduser -D builder
+              addgroup builder abuild
+              mkdir -p /home/builder/.abuild /work/distfiles
+              cp /privkey/volucer.rsa /home/builder/.abuild/volucer.rsa
+              chmod 600 /home/builder/.abuild/volucer.rsa
+              openssl rsa -in /home/builder/.abuild/volucer.rsa -pubout \
+                -out /home/builder/.abuild/volucer.rsa.pub
+              cp /home/builder/.abuild/volucer.rsa.pub /etc/apk/keys/volucer.rsa.pub
+              cat >> /home/builder/.abuild/abuild.conf <<-EOF
+              SRCDEST=/work/distfiles
+              REPODEST=/work/out
+              PACKAGER_PRIVKEY=/home/builder/.abuild/volucer.rsa
+              PACKAGER="Sailantis <noreply@sailantis.dev>"
+              EOF
+
+              # Both APKBUILDs live directly under the v3.23 directory, which is also the
+              # repository name abuild publishes into.
+              mkdir -p /work/v3.23/php85-zts /work/v3.23/volucer /work/scripts
+              cp -a /src/alpine/php85-zts/APKBUILD /src/alpine/php85-zts/*.patch \
+                /src/alpine/php85-zts/*.initd /src/alpine/php85-zts/*.logrotate \
+                /work/v3.23/php85-zts/
+              cp -a /src/alpine/volucer/APKBUILD /src/alpine/volucer/volucer.initd \
+                /src/alpine/volucer/volucer.pre-install /work/v3.23/volucer/
+              install -m 755 /src/scripts/assemble-distro-sdk.sh \
+                /src/scripts/package-plugin.sh /work/scripts/
+
+              chown -R builder:builder /work /home/builder
+
+              for pkg in php85-zts volucer; do
+                su builder -c "cd /work/v3.23/$pkg && abuild -r -K -P /work/out"
+              done
+
+              cp /work/out/v3.23/"$ARCH"/*.apk /work/out/v3.23/"$ARCH"/APKINDEX.tar.gz /output/apk/
+              cp /home/builder/.abuild/volucer.rsa.pub /output/apk/
             '
 
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.arch }}
-          path: output/*.apk
+          path: output/apk/*
           if-no-files-found: error
+
+      - name: Publish to repo.sailantis.dev
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DEPLOY_KEY: ${{ secrets.ALPINE_DEPLOY_KEY }}
+        run: |
+          set -eu
+          if [ -z "${DEPLOY_KEY:-}" ]; then
+            echo "ALPINE_DEPLOY_KEY is not configured" >&2
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJz+OoTw2jokeYMuwGILz+iY07lYXvSoDrgvj6q9o6e4 root@deimos-streamer' \
+            >> ~/.ssh/known_hosts
+          # The deploy key is restricted on the host to `rrsync /var/srv/volucer-repo`.
+          ssh_cmd="ssh -i $HOME/.ssh/id_ed25519"
+          rsync -av --chmod=D755,F644 -e "$ssh_cmd" \
+            output/apk/ \
+            "deploy@135.181.172.120:alpine/v3.23/${{ matrix.arch }}/"
+          rsync -av --chmod=F644 -e "$ssh_cmd" \
+            output/apk/volucer.rsa.pub \
+            "deploy@135.181.172.120:alpine/alpine-keys/volucer.rsa.pub"

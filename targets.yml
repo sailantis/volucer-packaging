@@ -102,9 +102,12 @@ targets:
     zts_source: own
 
   - family: alpine
-    releases: ["3.23", "edge"]
+    releases: ["3.23"]
     # Built by GitHub Actions (abuild), not OBS: the public OBS Alpine target is x86_64 only.
+    # One repository per release under https://repo.sailantis.dev/alpine/<release>/<arch>/,
+    # signed with our own abuild key (alpine/alpine-keys/volucer.rsa.pub).
     builder: alpine-ci
+    repository: alpine
     nts_source: distro
-    zts_source: own_optional
+    zts_source: own
     architectures: [x86_64, aarch64]

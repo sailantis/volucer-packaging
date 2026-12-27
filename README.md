@@ -26,11 +26,13 @@ available as `php<v>[-zts]-*` packages.**
 |---|---|---|
 | Ubuntu, Debian | `php` built from Ondřej Surý's `debian.tar.xz` from our own sources | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts` |
 | Fedora, openSUSE, SLES 16, EL | `php` built from our own RPM recipe (`body.inc` + thin specs) | `8.5-nts`, `8.5-zts`, `8.3-nts`, `8.3-zts`, `7.4-nts` |
-| Alpine | Alpine `php85`/`php83` (native layout) | optional `php85-zts` APK |
+| Alpine | Alpine `php85`/`php83` (native layout) | `php85-zts` built by us, beside Alpine's NTS `php85` |
 
 NTS follows Ondřej's structure (`/etc/php/8.5/...`, `php8.5-cli`, `php8.5-fpm`, ...).
 ZTS is the same structure with a `-zts` suffix (`/etc/php/8.5-zts/...`, `php8.5-zts-*`,
-`/usr/lib/php/<zend-api>-zts`). Alpine keeps its native `php85` layout.
+`/usr/lib/php/<zend-api>-zts`). Alpine keeps its native `php85` layout; its ZTS companion is
+built by `alpine/php85-zts` and installs the same way with an `85-zts` suffix
+(`/etc/php85-zts`, `/usr/lib/php85-zts`, `php85-zts`, `php-config85-zts`, `php-fpm85-zts`).
 
 PHP 7.4 is an extra, NTS-only branch for users hosting older projects. It exists in the RPM
 repositories only: PHP 7.4 reached end of life before 8.5, so Ubuntu/Debian users get 7.4 from
@@ -181,9 +183,29 @@ sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
 sudo zypper refresh
 ```
 
+APK (Alpine 3.23):
+
+```sh
+sudo wget -P /etc/apk/keys https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub
+echo "https://repo.sailantis.dev/alpine/v3.23" | sudo tee -a /etc/apk/repositories
+sudo apk add --update-cache volucer
+# embedded_language (the main backend) needs a ZTS module; Alpine ships no ZTS PHP, so the
+# ZTS stack comes from the same repository:
+sudo apk add volucer-php85-zts php85-zts-embed php85-zts-openssl
+# embedded_prefork and the isolated host run against Alpine's own php85:
+sudo apk add volucer-php85-nts
+```
+
+apk appends `/<arch>` to every line in `/etc/apk/repositories` itself, which is why the line
+names the release directory and not the architecture. The plugin packages are named after the
+flavour (`volucer-php85-nts`, `volucer-php85-zts`) and load from
+`/usr/lib/volucer/plugins/php-8.5-<flavour>/`.
+
 The repository metadata is the OBS project key (`home:sailantis OBS Project`, also shipped in
 every repository as `Release.key` / `repodata/repomd.xml.key`), so the signatures verify
-unchanged against the mirror.
+unchanged against the mirror. The Alpine repository is not built by OBS: it is built in GitHub
+Actions, and its index and packages are signed with our own abuild key
+(`alpine/alpine-keys/volucer.rsa.pub`).
 
 The repository directory names the release, so **after a distribution release upgrade the URL
 must be changed** to the new release's directory (APT cannot substitute a codename or version
@@ -193,7 +215,8 @@ mirror list and does not rewrite their suite, so re-run the setup command or edi
 keep installing the old release's packages. The same applies to DNF and zypper repository
 files.
 
-Alpine APKs are built in GitHub Actions and can be hosted under `https://apk.sailantis.dev/`.
+Alpine APKs are built in GitHub Actions and published to `https://repo.sailantis.dev/alpine/`
+(see [Alpine](#alpine)).
 
 ## Maintenance
 

@@ -1,0 +1,435 @@
+# Alpine APKBUILD for a thread-safe (ZTS) PHP 8.5 stack.
+#
+# Alpine ships only NTS PHP, but Volucer's embedded_language backend requires a ZTS plugin
+# module. This builds the upstream php.net tarball with --enable-zts and --enable-embed=shared
+# so it can coexist with Alpine's php85* packages: everything is installed under
+# /usr/lib/php85-zts, /usr/include/php85-zts and /etc/php85-zts, and the binaries carry the
+# 85-zts suffix (php85-zts, php-config85-zts, php-fpm85-zts, ...).
+#
+# The recipe mirrors Alpine's community/php85 (same extension set, same package split) so
+# behaviour matches, minus the SAPIs and extensions that make no sense for a companion stack
+# (apache2, litespeed, phpdbg, pear; the pecl extensions are NTS-only on Alpine).
+#
+# Built by .github/workflows/alpine.yml.
+
+# Maintainer: Sailantis <noreply@sailantis.dev>
+pkgname=php85-zts
+pkgver=8.5.14
+pkgrel=0
+_apiver=20250925
+_suffix=85-zts
+pkgdesc="The PHP$_suffix language runtime engine (thread-safe)"
+url="https://www.php.net/"
+arch="all"
+license="PHP-3.01 BSD-3-Clause LGPL-2.0-or-later MIT Zend-2.0 Apache-2.0"
+depends="$pkgname-common"
+depends_dev="$pkgname=$pkgver-r$pkgrel $pkgname-embed=$pkgver-r$pkgrel autoconf pcre2-dev re2c"
+
+# Most dependencies between extensions are auto-discovered (see _extension()).
+_depends_mysqlnd="$pkgname-openssl"
+_depends_pdo_mysql="$pkgname-pdo $pkgname-mysqlnd"
+_depends_phar="$pkgname"
+# openssl is actually transitive dependency here, but we need to because of
+# load index based on number of dependencies.
+_depends_mysqli="$pkgname-mysqlnd $pkgname-openssl"
+
+makedepends="
+	$depends_dev
+	acl-dev
+	argon2-dev
+	bzip2-dev
+	curl-dev
+	enchant2-dev
+	freetds-dev
+	freetype-dev
+	gdbm-dev
+	gettext-dev
+	gmp-dev
+	icu-dev
+	libavif-dev
+	libedit-dev
+	libjpeg-turbo-dev
+	libpng-dev
+	libpq-dev
+	lmdb-dev
+	oniguruma-dev
+	libsodium-dev
+	libwebp-dev
+	libxml2-dev
+	libxpm-dev
+	libxslt-dev
+	libzip-dev
+	net-snmp-dev
+	openldap-dev
+	sqlite-dev
+	tidyhtml-dev
+	unixodbc-dev
+	zlib-dev
+	"
+
+subpackages="$pkgname-dev $pkgname-doc
+	$pkgname-embed $pkgname-cgi $pkgname-fpm
+	"
+
+source="https://www.php.net/distributions/php-$pkgver.tar.xz
+	includedir.patch
+	$pkgname-fpm.initd
+	$pkgname-fpm.logrotate
+	$pkgname-fpm-version-suffix.patch
+	"
+builddir="$srcdir/php-$pkgver"
+
+_libdir="/usr/lib/$pkgname"
+_extension_dir="$_libdir/modules"
+_extension_confd="/etc/$pkgname/conf.d"
+
+_extensions="
+	bcmath
+	bz2
+	calendar
+	ctype
+	curl
+	dba
+	dom
+	enchant
+	exif
+	ffi
+	fileinfo
+	ftp
+	gd
+	gettext
+	gmp
+	iconv
+	intl
+	ldap
+	mbstring
+	mysqli
+	mysqlnd
+	odbc
+	openssl
+	pcntl
+	pdo
+	pdo_dblib
+	pdo_mysql
+	pdo_odbc
+	pdo_pgsql
+	pdo_sqlite
+	pgsql
+	phar
+	posix
+	session
+	shmop
+	simplexml
+	snmp
+	soap
+	sodium
+	sockets
+	sqlite3
+	sysvmsg
+	sysvsem
+	sysvshm
+	tidy
+	tokenizer
+	xml
+	xmlreader
+	xmlwriter
+	xsl
+	zip
+	"
+for _ext in $_extensions; do
+	case "$_ext" in
+		phar) subpackages="$subpackages $pkgname-$_ext:$_ext";;
+		*) subpackages="$subpackages $pkgname-$_ext:_extension";;
+	esac
+done
+subpackages="$subpackages $pkgname-common::noarch"
+
+prepare() {
+	default_prepare
+
+	local vapi=$(sed -n '/#define PHP_API_VERSION/{s/.* //;p}' main/php.h)
+	if [ "$vapi" != "$_apiver" ]; then
+		error "Upstream API version is now $vapi. Expecting $_apiver"
+		error "After updating _apiver, all 3rd-party extensions must be rebuilt."
+		return 1
+	fi
+
+	# Drop Windows-only headers before the build so they are not installed.
+	rm -f TSRM/tsrm_win32.h \
+		TSRM/tsrm_config.w32.h \
+		Zend/zend_config.w32.h \
+		ext/mysqlnd/config-win.h \
+		ext/standard/winver.h
+
+	# Fix some bogus permissions.
+	find . -name '*.[ch]' -exec chmod 644 {} \;
+
+	# The includedir patch touches scripts/php-config.in and scripts/phpize.in.
+	autoconf
+}
+
+# Notes:
+# * gd-jis-conv breaks any non-latin font rendering.
+# * libxml and zlib cannot be built as shared.
+# * -O3 instead of abuild's -Os: opcache JIT and the Zend VM benefit.
+# * --disable-phpdbg: the debugger SAPI is not part of a companion stack.
+_build() {
+	export CFLAGS="${CFLAGS/-Os/-O3} -fno-semantic-interposition"
+	export CXXFLAGS="${CXXFLAGS/-Os/-O3} -fno-semantic-interposition"
+	export LDFLAGS="$LDFLAGS -Wl,-Bsymbolic-functions"
+
+	case "$CARCH" in
+	arm*|aarch64|riscv64|loongarch64)
+		export CFLAGS="${CFLAGS/-fstack-clash-protection}"
+		export CXXFLAGS="${CXXFLAGS/-fstack-clash-protection}"
+		;;
+	esac
+	PHP_BUILD_PROVIDER="Volucer packaging" \
+	EXTENSION_DIR=$_extension_dir ./configure \
+		--build=$CBUILD \
+		--host=$CHOST \
+		--prefix=/usr \
+		--program-suffix=$_suffix \
+		--libdir=$_libdir \
+		--datadir=/usr/share/$pkgname \
+		--sysconfdir=/etc/$pkgname \
+		--localstatedir=/var \
+		--with-layout=GNU \
+		--with-pic \
+		--with-config-file-path=/etc/$pkgname \
+		--with-config-file-scan-dir=$_extension_confd \
+		--disable-rpath \
+		--disable-short-tags \
+		--disable-phpdbg \
+		--without-pear \
+		\
+		--enable-zts \
+		--enable-embed=shared \
+		--enable-cli \
+		--enable-cgi \
+		--enable-fpm \
+			--with-fpm-acl \
+		\
+		--enable-bcmath=shared \
+		--with-bz2=shared \
+		--enable-calendar=shared \
+		--enable-ctype=shared \
+		--with-curl=shared \
+		--enable-dba=shared \
+			--with-gdbm \
+			--with-lmdb \
+		--enable-dom=shared \
+		--with-enchant=shared \
+		--enable-exif=shared \
+		--with-ffi=shared \
+		--enable-fileinfo=shared \
+		--enable-ftp=shared \
+		--enable-gd=shared \
+			--with-avif \
+			--with-freetype \
+			--with-jpeg \
+			--with-webp \
+			--with-xpm \
+			--disable-gd-jis-conv \
+		--with-gettext=shared \
+		--with-gmp=shared \
+		--with-iconv=shared \
+		--enable-intl=shared \
+		--with-ldap=shared \
+			--with-ldap-sasl \
+		--with-libedit \
+		--with-libxml \
+		--enable-mbstring=shared \
+		--with-mysqli=shared \
+			--with-mysql-sock=/run/mysqld/mysqld.sock \
+		--enable-mysqlnd=shared \
+		--with-openssl=shared \
+			--with-system-ciphers \
+			--with-openssl-argon2 \
+		--with-password-argon2 \
+		--enable-pcntl=shared \
+		--with-external-pcre \
+		--enable-pdo=shared \
+			--with-pdo-dblib=shared,/usr \
+			--with-pdo-mysql=shared,mysqlnd \
+			--with-pdo-odbc=shared,unixODBC,/usr \
+			--with-pdo-pgsql=shared \
+			--with-pdo-sqlite=shared \
+		--with-pgsql=shared \
+		--enable-phar=shared \
+		--enable-posix=shared \
+		--without-readline \
+		--enable-session=shared \
+		--enable-shmop=shared \
+		--enable-simplexml=shared \
+		--with-snmp=shared \
+		--enable-soap=shared \
+		--with-sodium=shared \
+		--enable-sockets=shared \
+		--with-sqlite3=shared \
+		--enable-sysvmsg=shared \
+		--enable-sysvsem=shared \
+		--enable-sysvshm=shared \
+		--with-tidy=shared \
+		--enable-tokenizer=shared \
+		--with-unixODBC=shared,/usr \
+		--enable-xml=shared \
+		--enable-xmlreader=shared \
+		--enable-xmlwriter=shared \
+		--with-xsl=shared \
+		--with-zip=shared \
+		--with-zlib \
+		"$@"
+	make
+}
+
+build() {
+	_build
+}
+
+check() {
+	# A wrong configure (or a silently ignored flag) would ship an NTS engine, which the
+	# Volucer plugin verifier rejects at load time. Fail the build instead.
+	./sapi/cli/php -n -v | grep -q '(ZTS)' || {
+		error "the CLI does not report ZTS"
+		return 1
+	}
+	test "$(sh ./scripts/php-config --include-dir)" = "/usr/include/$pkgname" || {
+		error "php-config --include-dir does not point at /usr/include/$pkgname"
+		return 1
+	}
+}
+
+package() {
+	make -j1 INSTALL_ROOT="$pkgdir" install
+
+	install -Dm644 php.ini-production "$pkgdir"/etc/$pkgname/php.ini
+	sed -i -e '/^expose_php = / s/On/Off/' \
+		-e "s|;include_path = \".:/php/includes\"|include_path = \".:/usr/share/$pkgname\"|" \
+		"$pkgdir"/etc/$pkgname/php.ini
+
+	find "$pkgdir" -name '.*' -print0 | xargs -0 rm -rf
+	rmdir "$pkgdir"/var/run
+}
+
+dev() {
+	default_dev
+
+	amove \
+		usr/bin/php-config$_suffix \
+		usr/bin/phpize$_suffix \
+		$_libdir/build
+}
+
+doc() {
+	default_doc
+
+	cd "$builddir"
+
+	mkdir -p "$subpkgdir"/usr/share/doc/$pkgname
+	cp CODING_STANDARDS.md EXTENSIONS LICENSE NEWS \
+		README* UPGRADING* \
+		"$subpkgdir"/usr/share/doc/$pkgname/
+}
+
+embed() {
+	pkgdesc="PHP$_suffix Embedded Library"
+
+	amove $_libdir/libphp.so
+}
+
+cgi() {
+	pkgdesc="PHP$_suffix Common Gateway Interface"
+
+	amove usr/bin/php-cgi$_suffix
+}
+
+fpm() {
+	pkgdesc="PHP$_suffix FastCGI Process Manager"
+
+	amove etc/$pkgname/php-fpm* usr/sbin var
+	amove usr/share/$pkgname/fpm
+
+	local file; for file in php-fpm.conf php-fpm.d/www.conf; do
+		mv "$subpkgdir"/etc/$pkgname/$file.default \
+			"$subpkgdir"/etc/$pkgname/$file
+	done
+
+	install -D -m 755 "$srcdir"/$pkgname-fpm.initd \
+		"$subpkgdir"/etc/init.d/php-fpm$_suffix
+
+	install -D -m 644 "$srcdir"/$pkgname-fpm.logrotate \
+		"$subpkgdir"/etc/logrotate.d/php-fpm$_suffix
+
+	mkdir -p "$subpkgdir"/var/log/$pkgname
+}
+
+phar() {
+	_extension
+
+	amove usr/bin/phar$_suffix.phar usr/bin/phar$_suffix
+}
+
+common() {
+	pkgdesc="$pkgdesc (common config)"
+	depends=""
+
+	amove etc
+	mkdir -p "$subpkgdir"/$_extension_confd "$subpkgdir"/$_extension_dir
+}
+
+_extension() {
+	local extname="${subpkgname#"$pkgname"-}"
+	local extdepends="$(eval "echo \$_depends_$extname")"
+	local extdesc="$(head -n1 "$builddir"/ext/$extname/CREDITS 2>/dev/null ||:)"
+	pkgdesc="PHP$_suffix extension: ${extdesc:-$extname}"
+
+	: "${extdepends:=$(_resolve_extension_deps "$extname")}"
+	depends="$depends $extdepends"
+
+	local load_order=$(_extension_load_order "$extname")
+
+	amove $_extension_dir/$extname.so
+
+	mkdir -p "$subpkgdir"/$_extension_confd
+	echo "extension=$extname" \
+		> "$subpkgdir"/$_extension_confd/"$(printf %02d $load_order)"_$extname.ini
+}
+
+# Resolves dependencies of the given extension name (without $pkgname- prefix)
+# on other extensions in $_extensions and prints them with $pkgname- prefix.
+_resolve_extension_deps() {
+	local name="$1"
+
+	# We use config.w32 just because it's more accurate than config.m4.
+	local config="$builddir/ext/$name/config.w32"
+	[ -f "$config" ] || return 0
+
+	sed -En "s/.*ADD_EXTENSION_DEP\('$name', ([^)]+)\).*/\1/p" "$config" \
+		| tr -d "'," | tr ' ' '\n' \
+		| sort -u \
+		| while read -r dep; do
+			if echo "$_extensions" | grep -qw "$dep"; then
+				echo "$pkgname-$dep"
+			fi
+		done
+}
+
+# Prints a load order (0-based integer) for the given extension name. Extension
+# with lower load order should be loaded before exts with higher load order.
+# It's based on number of dependencies of the extension (which is flawed, but
+# simple and good enough for now).
+_extension_load_order() {
+	local name="$1"
+	local deps=$(eval "echo \$_depends_$name")
+
+	echo "${deps:=$(_resolve_extension_deps $name)}" | wc -w
+}
+
+sha512sums="
+07c543044334287a29c7c85477422e6a02447eca49bd7852ed270796c6cf347930d95888dc0fa517bc4d24a331e55753b08cb99f802f697f41ef9f3c308a0c41  php-8.5.14.tar.xz
+3fed32fcd70709463c4bbcce495c0fbe024b84699c5e7f05cbc80fd25e02ff28311ad8889a1a07bf5c7a9d71be19d8a97782f43c2dd2ce77e6af20dd9d28d818  includedir.patch
+852b973bdcd1fe9025b48deb5561979e00f13e6ac5e3e4c5639b8935e630d311d37d67b43c7663f308cfda1237460a044413d9739f07f3cc45729fa958135299  php85-zts-fpm.initd
+a62bafd78b50dd0cbe156c35b34f8c7deacaf76feef614c373cf0bcf4134873013a6efe34f7e9dd6a72b6980f7d04c606c9f7e9b38c5ccf787a21ee218cf1df6  php85-zts-fpm.logrotate
+78f85c46008a4656e7dde3c2df0d6fbbec21264be54c1aa743014a5c2b91a6bcb76db6fe5e870c36088331708e75b1ef7604b7da14c41818406b5c1ef4fb0da4  php85-zts-fpm-version-suffix.patch
+"

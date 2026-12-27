@@ -20,7 +20,7 @@
 </head>
 <body>
 <h1>Volucer packages</h1>
-<p class="lead">Signed APT, DNF and zypper repositories for Volucer, its PHP plugin and the matching PHP stack, for amd64 and arm64.</p>
+<p class="lead">Signed APT, DNF, zypper and APK repositories for Volucer, its PHP plugin and the matching PHP stack, for amd64/arm64.</p>
 
 <table>
   <tr><th>Distribution</th><th>Repository</th></tr>
@@ -31,9 +31,8 @@
   <tr><td>openSUSE Tumbleweed</td><td><a href="openSUSE_Tumbleweed/">openSUSE_Tumbleweed</a></td></tr>
   <tr><td>SLES 16.0 / 16.1</td><td><a href="SLE_16.0/">SLE_16.0</a> · <a href="SLE_16.1/">SLE_16.1</a></td></tr>
   <tr><td>AlmaLinux / Rocky 9</td><td><a href="EL_9/">EL_9</a></td></tr>
+  <tr><td>Alpine 3.23</td><td><a href="alpine/v3.23/">alpine/v3.23</a></td></tr>
 </table>
-
-<p><small>Alpine APK packages are not published yet; use the container image or the binary release.</small></p>
 
 <h2>Install</h2>
 <p>APT (Ubuntu, Debian; substitute the directory for your release):</p>
@@ -63,6 +62,15 @@ sudo zypper addrepo -G https://repo.sailantis.dev/openSUSE_Tumbleweed/ volucer
 sudo zypper refresh
 sudo zypper install volucer</pre>
 
-<p><small>Metadata is signed with the <code>home:sailantis OBS Project</code> key, also available in every repository as <code>Release.key</code> / <code>repodata/repomd.xml.key</code>. After a distribution release upgrade, update the URL in your repository configuration to the new release's directory. Source: <a href="https://github.com/sailantis/volucer-packaging">sailantis/volucer-packaging</a>.</small></p>
+<p>APK (Alpine):</p>
+<pre>sudo wget -P /etc/apk/keys https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub
+echo "https://repo.sailantis.dev/alpine/v3.23" | sudo tee -a /etc/apk/repositories
+sudo apk add --update-cache volucer
+# embedded_language needs the thread-safe stack; the module refuses an NTS engine:
+sudo apk add volucer-php85-zts php85-zts-embed php85-zts-openssl
+# embedded_prefork and the isolated host run on Alpine's own php85:
+sudo apk add volucer-php85-nts</pre>
+
+<p><small>Metadata is signed with the <code>home:sailantis OBS Project</code> key, also available in every repository as <code>Release.key</code> / <code>repodata/repomd.xml.key</code>. The Alpine repository is built in GitHub Actions and signed with the abuild key published at <code>alpine/alpine-keys/volucer.rsa.pub</code>. After a distribution release upgrade, update the URL in your repository configuration to the new release's directory. Source: <a href="https://github.com/sailantis/volucer-packaging">sailantis/volucer-packaging</a>.</small></p>
 </body>
 </html>

@@ -31,6 +31,10 @@ jobs:
           - image: almalinux:9
             arch: amd64
             repo: EL_9
+          - image: alpine:3.23
+            arch: amd64
+            repo: alpine/v3.23
+            flavour: apk
     steps:
       - uses: actions/checkout@v4
 
@@ -72,6 +76,15 @@ jobs:
                 rpm --import "$base/repodata/repomd.xml.key"
                 zypper -n addrepo -G "$base/" volucer
                 zypper -n refresh && zypper -n install volucer
+              elif command -v apk >/dev/null; then
+                apk add --no-cache ca-certificates curl
+                curl -fsSL https://repo.sailantis.dev/alpine/alpine-keys/volucer.rsa.pub \
+                  -o /etc/apk/keys/volucer.rsa.pub
+                echo "https://repo.sailantis.dev/$REPO" >> /etc/apk/repositories
+                apk add --update-cache volucer volucer-php85-zts volucer-php85-nts
+                # the ZTS package refuses to load against Alpine NTS php85, so the two plugin
+                # packages are installed together only to prove they do not conflict
+                php85-zts -v | grep -q ZTS
               fi
               volucer --version
             '
