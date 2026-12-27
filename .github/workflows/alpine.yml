@@ -109,8 +109,11 @@ jobs:
           path: output/apk/*
           if-no-files-found: error
 
+      # Publishes every build: the APKBUILDs pin the exact versions, so a rebuild of an
+      # unchanged recipe is idempotent, and a version bump on main has to reach the mirror
+      # without waiting for a tag.
       - name: Publish to repo.sailantis.dev
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           DEPLOY_KEY: ${{ secrets.ALPINE_DEPLOY_KEY }}
         run: |
