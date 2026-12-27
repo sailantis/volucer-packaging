@@ -91,8 +91,8 @@ jobs:
                 # verify its own SUMS
                 volucer plugin verify /usr/lib/volucer/plugins/php-8.5-zts
                 volucer plugin verify /usr/lib/volucer/plugins/php-8.5-nts
-                # the CLI comes from the ZTS stack's own package; the plugin packages only
-                # pull the shared config directory
+                # the CLI comes from the php85-zts package itself; the plugin packages
+                # only pull the shared config directory
                 apk add --no-cache php85-zts
                 php85-zts -v | grep -q ZTS
               fi
