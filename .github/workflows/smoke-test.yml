@@ -82,8 +82,10 @@ jobs:
                   -o /etc/apk/keys/volucer.rsa.pub
                 echo "https://repo.sailantis.dev/$REPO" >> /etc/apk/repositories
                 apk add --update-cache volucer volucer-php85-zts volucer-php85-nts
-                # the ZTS package refuses to load against Alpine NTS php85, so the two plugin
-                # packages are installed together only to prove they do not conflict
+                # both plugin flavours must be installable together, and each package must
+                # verify its own SUMS
+                volucer plugin verify /usr/lib/volucer/plugins/php-8.5-zts
+                volucer plugin verify /usr/lib/volucer/plugins/php-8.5-nts
                 php85-zts -v | grep -q ZTS
               fi
               volucer --version
