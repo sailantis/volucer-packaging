@@ -2,8 +2,8 @@
   <service name="tar_scm">
     <param name="scm">git</param>
     <param name="url">https://github.com/sailantis/volucer.git</param>
-    <param name="revision">v0.10.0-rc.3</param>
-    <param name="version">0.10.0~rc.3</param>
+    <param name="revision">v0.10.0-rc.7</param>
+    <param name="version">0.10.0~rc.7</param>
     <param name="filename">volucer</param>
   </service>
   <service name="recompress">

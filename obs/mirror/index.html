@@ -55,6 +55,9 @@ repo_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
 EOF
 sudo dnf install volucer</pre>
+<p><small>On EL 9, use <code>https://repo.volucer.dev/el/9/</code> and install
+<code>epel-release</code> first: <code>libargon2.so.1</code> and <code>libsodium.so.23</code> come
+from EPEL.</small></p>
 
 <p>zypper (openSUSE, SLES):</p>
 <pre>sudo rpm --import https://repo.volucer.dev/opensuse/tumbleweed/repodata/repomd.xml.key

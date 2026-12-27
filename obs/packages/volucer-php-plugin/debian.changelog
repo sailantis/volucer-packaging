@@ -1,3 +1,10 @@
+volucer-php-plugin (@VOLUCER_VERSION@-1) unstable; urgency=medium
+
+  * Build from the plugin v0.1.0-rc.1 tag (volucer-module and volucer-worker at
+    v0.10.0-rc.5).
+
+ -- Sailantis <noreply@sailantis.dev>  Sun, 27 Dec 2026 00:00:00 +0000
+
 volucer-php-plugin (@VOLUCER_VERSION@-3) unstable; urgency=medium
 
   * Build-depend on patchelf and use it to replace the build-time SDK path in

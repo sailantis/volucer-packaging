@@ -90,4 +90,24 @@ else
     echo "package-plugin.sh: patchelf not found, RUNPATH left as built" >&2
 fi
 
+# patchelf changes the binaries after `package` wrote SUMS, and distribution builds strip them
+# even later (dh_strip, rpm's brp-strip). Strip here, where it is idempotent, and rewrite SUMS
+# over the final bytes, so `volucer plugin verify` accepts the installed package. libphp.so is
+# the engine copy `package` makes when --engine-link is not absolute; it is a real ELF file in
+# the package directory too and would otherwise be stripped after SUMS was written.
+for f in "$OUT/volucer_php.so" "$OUT/volucer-php-host" "$OUT/libphp.so"; do
+    if [ -f "$f" ] && [ ! -L "$f" ] && command -v strip >/dev/null 2>&1; then
+        strip "$f"
+    fi
+done
+
+(
+    cd "$OUT"
+    for f in *; do
+        [ "$f" = SUMS ] && continue
+        [ -e "$f" ] || continue
+        printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"
+    done | LC_ALL=C sort -k2 > SUMS
+)
+
 echo "plugin package at $OUT"

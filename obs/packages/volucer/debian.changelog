@@ -1,3 +1,9 @@
+volucer (0.10.0~rc.7-1) unstable; urgency=medium
+
+  * Update to 0.10.0-rc.7.
+
+ -- Sailantis <noreply@sailantis.dev>  Sun, 27 Dec 2026 00:00:00 +0000
+
 volucer (0.10.0~rc.3-1) unstable; urgency=medium
 
   * Initial package.

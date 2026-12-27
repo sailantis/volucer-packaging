@@ -107,16 +107,9 @@ _split_plugin() {
 		--src "$srcdir/$_plugin_dir" --sdk "$sdk" --out "$plugindir" \
 		--php-config "$config" --flavour "$flavour"
 
-	# abuild strips after the split function returns, which would change volucer_php.so and
-	# libphp.so after package.rs wrote SUMS over them, and `volucer plugin verify` refuses a
-	# package whose SUMS no longer match. Strip here first, where stripping is idempotent, then
-	# write SUMS over the stripped files.
-	for f in "$plugindir/volucer_php.so" "$plugindir/libphp.so"; do
-		if [ -f "$f" ]; then
-			strip "$f"
-		fi
-	done
-	"$srcdir/$_volucer_dir/target/release/volucer" plugin sums "$plugindir"
+	# package-plugin.sh strips the staged binaries and writes SUMS over them; abuild strips
+	# afterwards, which is idempotent for an already stripped file. That ordering matters:
+	# `volucer plugin verify` refuses a package whose SUMS no longer match the binaries.
 }
 
 split_nts() {
@@ -136,5 +129,5 @@ sha512sums="
 2f2c3e2eaab7a3e85f8ce4a02d9b9d1cd8763f78397835b12e5a8ad26ce615af63ec5a1def23b77b7894e6464d010a2ca58dd9eef65f4814bcb40e9fe1c57c9a  volucer-php-plugin-0.1.0_rc1.tar.gz
 791f64a11757182e64dc1fbc94e8e9f0b065dd2157518d3de7be54f5934d08dc50e5006fe71af60137dd8c90b56b18e1962fe4ece941dba9b9fce3f4d6e791ec  volucer.initd
 7e5581d2d8a25aae7b8a74ff82ecf6442f5f7a05acdf525956afe7be19130de97b6dcde466cebc14f84c2ad442f5d1162dfa959183b70573c721ed644321df68  assemble-distro-sdk.sh
-cd5cad9fea2321ae148cab4d870bb39309d8421759aba5d728ff589d059bbafee11f39a3fcb608f0cd3dd790e4abbc9f2852859d2eca0a28e4bcc1db8137d24b  package-plugin.sh
+b932eabb739ccd9719946339a0ede9f2585ffb85867186e87531f41d0038bf286c8fffde18aeac096575c1c4e7110f8a46b06717993c93c8ed10434ba759763c  package-plugin.sh
 "

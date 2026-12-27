@@ -13,8 +13,8 @@
 %global php_major %{php_ver}
 
 Name:           volucer-php%{php_fullver}
-Version:        0.10.0~rc.3
-Release:        3%{?dist}
+Version:        0.10.0~rc.7
+Release:        1%{?dist}
 Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
 
 License:        MIT
@@ -38,6 +38,11 @@ BuildRequires:  openssl-devel sqlite-devel zlib-devel oniguruma-devel
 
 Requires:       volucer >= %{version}
 Requires:       php%{php_fullver}-common
+# The module links the soname `libphp.so`, and every libphp*-embed and libapache2-mod-php*
+# package provides it. Without naming the engine package, dnf is free to "satisfy" it with an
+# Apache module (which installs libphp8.3.so under httpd's module directory), leaving the
+# package's libphp.so symlink dangling.
+Requires:       libphp%{php_fullver}-embed
 
 %description
 The Volucer PHP %{php_ver} plugin for the %{flavour} threading model. It installs the
@@ -47,15 +52,15 @@ loadable module, its manifest and (for NTS) the isolated host executable into
 %prep
 %autosetup -n volucer-php-plugin-%{version} -a1
 mkdir -p .cargo
-# volucer-module and volucer-worker are git dependencies (volucer tag v0.10.0-rc.3);
+# volucer-module and volucer-worker are git dependencies (volucer tag v0.10.0-rc.5);
 # cargo needs a source replacement entry for that git source as well as crates.io.
 cat > .cargo/config.toml <<'CFG'
 [source.crates-io]
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.3"]
+[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.5"]
 git = "https://github.com/sailantis/volucer"
-tag = "v0.10.0-rc.3"
+tag = "v0.10.0-rc.5"
 replace-with = "vendored-sources"
 
 [source.vendored-sources]
@@ -80,6 +85,12 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
 %{_prefix}/lib/volucer/plugins/php-%{php_fullver}
 
 %changelog
+* Sun Dec 27 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.7-1
+- Build from the plugin v0.1.0-rc.1 tag (volucer-module and volucer-worker at v0.10.0-rc.5)
+- Require libphp%{php_fullver}-embed by name: every embed and Apache package provides the
+  libphp.so soname, and dnf otherwise picks libapache2-mod-php8.3, whose libphp8.3.so is in
+  the httpd module directory and leaves this package's libphp.so symlink dangling
+
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.3-3
 - Own the plugin directories so SUSE's check-filelist does not reject the package
 - Build-require patchelf and replace the build-time SDK path in RUNPATH with $ORIGIN
