@@ -19,8 +19,9 @@ REPO="${1:?usage: test-repo.sh <family>/<release>}"
 BASE="https://repo.volucer.dev/$REPO"
 ARCH="$(uname -m)"
 
-# PECL extensions built for every PHP flavour by this repository, plus curl (swoole declares
-# a hard module dependency on it).
+# PECL extensions built for every PHP flavour by this repository. Every one of them must end
+# up loaded through a plain package install: swoole declares a module dependency on curl, so
+# its package has to pull php8.5-curl in by itself (the test installs no extension but these).
 PECL="redis apcu igbinary msgpack mongodb imagick xdebug uuid yaml memcached swoole"
 
 # php-imagick is excluded on EL 9 aarch64 (ARCH_EXCLUSIONS in gen-pecl.py: the EPEL aarch64
@@ -37,7 +38,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
 ext_pkgs() {
     ver="$1"        # php version prefix, "8.5"
-    for e in $PECL curl; do
+    for e in $PECL; do
         printf 'php%s-%s php%s-zts-%s ' "$ver" "$e" "$ver" "$e"
     done
 }
@@ -86,11 +87,15 @@ install_packages() {
         apk update
         # Alpine has no ZTS PECL packages: the ZTS stack (alpine/php85-zts) ships the
         # extensions PHP itself builds, and its PECL set is NTS-only (php85-pecl-*).
-        nts=""; for e in $PECL; do [ "$e" = swoole ] || nts="$nts php85-pecl-$e"; done
+        # Alpine ships no swoole at all; curl is needed both by the PECL set and by the
+        # swoole package's own dependency in the other families.
+        nts=""; for e in $PECL; do
+            case "$e" in swoole) ;; *) nts="$nts php85-pecl-$e" ;; esac
+        done
         # shellcheck disable=SC2086
-        apk add --update-cache volucer volucer-php85-zts volucer-php85-nts $nts php85-curl
+        apk add --update-cache volucer volucer-php85-zts volucer-php85-nts $nts
         # shellcheck disable=SC2086
-        apk add --update-cache php85-zts-curl php85-zts-openssl php85-zts-zip \
+        apk add --update-cache php85-curl php85-zts-curl php85-zts-openssl php85-zts-zip \
             php85-zts-mbstring php85-zts-gd php85-zts-intl
         # Alpine ships xdebug's ini commented out (disabled by default); enable it so the
         # test exercises the extension like a user who wants it would.
@@ -182,8 +187,10 @@ for dir in /usr/lib/volucer/plugins/php-8.5*; do
     volucer plugin verify "$dir"
 done
 
-# Extensions expected per flavour: Alpine's ZTS stack has no PECL packages, so there the
-# two flavours are checked against what their packages actually provide.
+# Extensions expected per flavour. On Alpine the PECL set is NTS-only, so the ZTS module is
+# checked against the extensions the ZTS stack itself ships. Elsewhere both flavours must load
+# every PECL extension, plus curl, which no PECL package installs: it must arrive through
+# swoole's own runtime dependency.
 if command -v apk >/dev/null 2>&1; then
     zts_exts="curl openssl zip mbstring gd intl"
     nts_exts="$(for e in $PECL; do [ "$e" = swoole ] || printf '%s ' "$e"; done)curl"
