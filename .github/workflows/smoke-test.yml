@@ -72,10 +72,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { repo: 16.0, image: 'registry.suse.com/bci/bci-base:16.0', arch: amd64, runner: ubuntu-latest }
-          - { repo: 16.1, image: 'registry.suse.com/bci/bci-base:16.1', arch: amd64, runner: ubuntu-latest }
-          - { repo: 16.0, image: 'registry.suse.com/bci/bci-base:16.0', arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: 16.1, image: 'registry.suse.com/bci/bci-base:16.1', arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: '16.0', image: 'registry.suse.com/bci/bci-base:16.0', arch: amd64, runner: ubuntu-latest }
+          - { repo: '16.1', image: 'registry.suse.com/bci/bci-base:16.1', arch: amd64, runner: ubuntu-latest }
+          - { repo: '16.0', image: 'registry.suse.com/bci/bci-base:16.0', arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: '16.1', image: 'registry.suse.com/bci/bci-base:16.1', arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v4
 
