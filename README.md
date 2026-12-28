@@ -296,10 +296,16 @@ guarantee about content or uptime. We therefore serve `https://repo.volucer.dev/
 - **Signing:** unchanged. RPM payloads and both metadata formats are signed by OBS with the
   project key; the key files are mirrored as-is and verify against the new URL because the
   signatures cover checksums, not locations.
-- **Failure behaviour:** downloads go to a temp file and are renamed into place; per
-  repository, package files are fetched before metadata, so a client never sees metadata ahead
-  of the files it references. Files OBS no longer lists are removed. A failed repository is
-  logged and makes the unit fail; the previous mirror stays intact.
+- **Rebuilt packages:** OBS rebuilds a package in place when its sources change and its
+  version/release stays the same, so a published RPM keeps its NEVRA name but changes its
+  bytes. Every local package file is therefore verified against the checksum the upstream
+  repository metadata publishes (`primary.xml.gz` for RPM, `Packages` for DEB), and
+  re-downloaded when it no longer matches; an existing file is never assumed current by name.
+- **Failure behaviour:** downloads go to a temp file, the checksum is checked, and only then
+  is the file renamed into place; per repository, package files are fetched before metadata,
+  and metadata is skipped entirely if any package file failed, so a client never sees metadata
+  ahead of the files it references. Files OBS no longer lists are removed. A failed repository
+  is logged and makes the unit fail; the previous mirror stays intact.
 
 Mirroring from `download.opensuse.org` is not official practice for a `home:` project: the
 openSUSE rsync module (`rsync.opensuse.org/buildservice-repos`) does not carry `home:sailantis`,

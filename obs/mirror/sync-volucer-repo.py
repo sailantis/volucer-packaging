@@ -18,6 +18,12 @@ and OBS's own repo config files are excluded. OBS metadata still lists those, as
 the openSUSE mirrors (which strip debuginfo too); package managers only download the files
 they actually need.
 
+OBS rebuilds a package in place when its sources change and the version/release stays the
+same, so a published RPM keeps its NEVRA file name but changes its bytes. (DEB releases get a
+new version suffix on every rebuild, but the same applies to any file name that is reused.)
+Local package files are therefore verified against the checksums the upstream repository
+metadata publishes, instead of being assumed current by name.
+
 Run as root (reads /etc/volucer-repo/obs-auth). Exit code is non-zero if any repository
 failed to sync; files are written via temp file + rename and metadata is fetched after the
 package files of a repository, so a client never sees a half-written file.
@@ -26,6 +32,9 @@ package files of a repository, so a client never sees a half-written file.
 import argparse
 import base64
 import concurrent.futures
+import gzip
+import hashlib
+import lzma
 import os
 import re
 import sys
@@ -176,7 +185,12 @@ def head(url, timeout=30):
         return None
 
 
-def download(url, headers, dest_path, timeout=300):
+def download(url, headers, dest_path, timeout=300, want=None):
+    """Fetch url into dest_path via a temp file, so readers never see a partial file.
+
+    When want=(algorithm, hexdigest) is given, the downloaded bytes are checked before the
+    file is moved into place; a mismatch raises and leaves the previous file untouched.
+    """
     tmp = f"{dest_path}.tmp.{os.getpid()}"
     try:
         with fetch(url, headers, timeout=timeout) as resp:
@@ -194,6 +208,8 @@ def download(url, headers, dest_path, timeout=300):
                 os.fsync(fh.fileno())
             if expected is not None and n != expected:
                 raise RuntimeError(f"short download: {n} != {expected}")
+            if want is not None and not matches(tmp, want):
+                raise RuntimeError("downloaded bytes do not match the published metadata checksum")
             lm = resp.headers.get("Last-Modified")
             if lm:
                 ts = parsedate_to_datetime(lm).timestamp()
@@ -202,6 +218,85 @@ def download(url, headers, dest_path, timeout=300):
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+# Files that carry the per-package checksums: RPM uses the primary index referenced by
+# repodata/repomd.xml, DEB uses Packages (OBS writes it uncompressed; .gz/.xz are derived).
+def _rpm_checksums(blob):
+    """Yield (location, (algorithm, hexdigest)) for an RPM primary.xml document."""
+    for block in re.findall(r"<package\b.*?</package>", blob, re.S):
+        loc = re.search(r'<location href="([^"]+)"', block)
+        cs = re.search(r'<checksum type="(sha256|sha512|sha1)"[^>]*>([0-9a-fA-F]+)</checksum>', block)
+        if loc and cs:
+            yield loc.group(1), (cs.group(1).lower(), cs.group(2).lower())
+
+
+def _deb_checksums(blob):
+    """Yield (location, (algorithm, hexdigest)) for a DEB Packages document."""
+    for block in blob.split("\n\n"):
+        loc = re.search(r"^Filename:\s*(\S+)", block, re.M)
+        if not loc:
+            continue
+        for field, algo in (("SHA256", "sha256"), ("SHA512", "sha512"), ("SHA1", "sha1"), ("MD5sum", "md5")):
+            cs = re.search(rf"^{field}:\s*([0-9a-fA-F]+)", block, re.M)
+            if cs:
+                yield loc.group(1), (algo, cs.group(1).lower())
+                break
+
+
+def fetch_bytes(rel, repo_cdn_url, repo_api_url, headers, timeout=120):
+    """Download a published file from the CDN, falling back to the authenticated API."""
+    quoted = urllib.parse.quote(rel, safe="/~:+")
+    for url, hdrs in ((f"{repo_cdn_url}/{quoted}", {}), (f"{repo_api_url}/{quoted}", headers)):
+        try:
+            with fetch(url, hdrs, timeout=timeout) as resp:
+                return resp.read()
+        except Exception:
+            continue
+    return None
+
+
+def published_checksums(repo_cdn_url, repo_api_url, headers, files):
+    """Map published package files to the checksum their repository metadata lists.
+
+    The metadata is fetched from upstream rather than read from the local mirror, so a rebuild
+    that OBS republished is noticed even when no file name changed and only the metadata did.
+    """
+    out = {}
+    repomd = next((f for f in files if f == "repodata/repomd.xml" or f.endswith("/repodata/repomd.xml")), None)
+    if repomd is not None:
+        blob = fetch_bytes(repomd, repo_cdn_url, repo_api_url, headers)
+        if blob is None:
+            return out
+        pri = re.search(rb'href="([^"]*primary[^"]*)"', blob)
+        if pri is None:
+            return out
+        pri_rel = pri.group(1).decode()
+        pri_blob = fetch_bytes(pri_rel, repo_cdn_url, repo_api_url, headers)
+        if pri_blob is None:
+            return out
+        if pri_rel.endswith(".gz"):
+            pri_blob = gzip.decompress(pri_blob)
+        elif pri_rel.endswith(".xz"):
+            pri_blob = lzma.decompress(pri_blob)
+        out.update(_rpm_checksums(pri_blob.decode("utf-8", "replace")))
+        return out
+
+    packages = next((f for f in files if os.path.basename(f) == "Packages"), None)
+    if packages is not None:
+        blob = fetch_bytes(packages, repo_cdn_url, repo_api_url, headers)
+        if blob is not None:
+            out.update(_deb_checksums(blob.decode("utf-8", "replace")))
+    return out
+
+
+def matches(path, want):
+    algo, digest = want
+    h = hashlib.new(algo)
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest().lower() == digest
 
 
 def sync_repo(repo_api_url, repo_cdn_url, headers, public_name, dest, workers):
@@ -214,6 +309,13 @@ def sync_repo(repo_api_url, repo_cdn_url, headers, public_name, dest, workers):
     meta_set = set(meta_files)
     pkg_files = [f for f in files if f not in meta_set]
 
+    # OBS rebuilds a package in place: the file name keeps its NEVRA and the bytes change. A
+    # local copy is therefore only current if it matches the checksum the metadata publishes.
+    published = published_checksums(repo_cdn_url, repo_api_url, headers, files)
+    if not published:
+        log(f"{public_name}: WARNING: no checksums found in the published metadata; "
+            "existing package files are kept by name and republished changes will be missed")
+
     def cdn_url(rel):
         return f"{repo_cdn_url}/{urllib.parse.quote(rel, safe='/~:+')}"
 
@@ -223,17 +325,20 @@ def sync_repo(repo_api_url, repo_cdn_url, headers, public_name, dest, workers):
     def handle(rel):
         target = os.path.join(repo_dest, rel)
         os.makedirs(os.path.dirname(target), exist_ok=True)
+        want = published.get(rel)
         if os.path.exists(target):
             if rel not in meta_set:
-                # Published package names are immutable: same name means same bytes.
-                return ("skip", rel)
-            info = head(cdn_url(rel))
-            if info is not None and info[0] == os.path.getsize(target):
-                if info[1] is None or abs(info[1] - int(os.path.getmtime(target))) <= 2:
+                if want is None or matches(target, want):
                     return ("skip", rel)
+                # The file was republished under the same name; download it again.
+            else:
+                info = head(cdn_url(rel))
+                if info is not None and info[0] == os.path.getsize(target):
+                    if info[1] is None or abs(info[1] - int(os.path.getmtime(target))) <= 2:
+                        return ("skip", rel)
         for url, hdrs in ((cdn_url(rel), {}), (api_url(rel), headers)):
             try:
-                download(url, hdrs, target)
+                download(url, hdrs, target, want=want)
                 return ("get", rel)
             except urllib.error.HTTPError as exc:
                 if exc.code in (403, 404):
@@ -245,14 +350,25 @@ def sync_repo(repo_api_url, repo_cdn_url, headers, public_name, dest, workers):
 
     downloaded = unchanged = 0
     errors = []
-    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        for kind, rel in pool.map(handle, pkg_files + meta_files):
-            if kind == "get":
-                downloaded += 1
-            elif kind == "skip":
-                unchanged += 1
-            else:
-                errors.append(rel)
+
+    def run(batch):
+        nonlocal downloaded, unchanged
+        with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+            for kind, rel in pool.map(handle, batch):
+                if kind == "get":
+                    downloaded += 1
+                elif kind == "skip":
+                    unchanged += 1
+                else:
+                    errors.append(rel)
+
+    run(pkg_files)
+    # Metadata last, and only when every package file it references is in place: a client must
+    # never see an index that points at bytes the mirror does not hold yet.
+    if errors:
+        log(f"{public_name}: {len(errors)} package file errors; metadata left at its previous version")
+    else:
+        run(meta_files)
 
     # Remove files OBS no longer publishes, then empty directories.
     expected = set(files)
