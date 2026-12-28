@@ -28,7 +28,6 @@ sed -i \
   -e "s|@FLAVOR@|$flavor|g" \
   -e "s|@PHPVER@|$phpver|g" \
   -e "s|@FLAVOUR@|$flavour|g" \
-  -e "s|@VOLUCER_VERSION@|0.10.0~rc.7|g" \
   debian/control debian/rules debian/changelog
 
 sed -i "s|^volucer-php-plugin (|volucer-php-plugin-$flavor (|" debian/changelog

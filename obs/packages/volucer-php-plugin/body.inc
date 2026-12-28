@@ -13,7 +13,11 @@
 %global php_major %{php_ver}
 
 Name:           volucer-php%{php_fullver}
-Version:        0.10.0~rc.7
+# The plugin is released on its own schedule (volucer-php-plugin v0.1.0-rc.1), so this package
+# carries the plugin's version, not Volucer's. The packages published before the split were
+# 0.10.0~rc.7 with epoch 0; the epoch makes the lower plugin version an upgrade.
+Epoch:          1
+Version:        0.1.0~rc.1
 Release:        1%{?dist}
 Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
 
@@ -36,7 +40,10 @@ BuildRequires:  libopenssl-devel sqlite3-devel zlib-devel oniguruma-devel
 BuildRequires:  openssl-devel sqlite-devel zlib-devel oniguruma-devel
 %endif
 
-Requires:       volucer >= %{version}
+# The engine is a compatibility floor, not a lockstep version: v0.10.0-rc.5 is the first release
+# with `volucer plugin verify` and the manifest's config_file field. A newer Volucer satisfies
+# it, so bumping Volucer no longer forces this package to rebuild.
+Requires:       volucer >= 0.10.0~rc.5
 Requires:       php%{php_fullver}-common
 # The module links the soname `libphp.so`, and every libphp*-embed and libapache2-mod-php*
 # package provides it. Without naming the engine package, dnf is free to "satisfy" it with an
@@ -85,6 +92,12 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
 %{_prefix}/lib/volucer/plugins/php-%{php_fullver}
 
 %changelog
+* Mon Dec 28 2026 Sailantis <noreply@sailantis.dev> - 1:0.1.0~rc.1-1
+- Version the package after the plugin release (v0.1.0-rc.1) instead of Volucer's; epoch 1
+  upgrades over the published 0.10.0~rc.7
+- Require volucer >= 0.10.0~rc.5 (the compatibility floor) rather than the package's own
+  version, so a Volucer release no longer forces a plugin rebuild
+
 * Sun Dec 27 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.7-1
 - Build from the plugin v0.1.0-rc.1 tag (volucer-module and volucer-worker at v0.10.0-rc.5)
 - Require libphp%{php_fullver}-embed by name: every embed and Apache package provides the

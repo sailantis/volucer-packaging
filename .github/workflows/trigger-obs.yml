@@ -14,22 +14,82 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The push event's `before` commit is needed to see what actually changed.
+          fetch-depth: 0
 
       - name: Trigger OBS rebuilds
         env:
           OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
         run: |
           set -eu
           if [ -z "${OBS_TOKEN:-}" ]; then
             echo "OBS_TOKEN is not configured; skipping OBS trigger"
             exit 0
           fi
+
+          # Only the packages whose recipes changed are triggered. /trigger/rebuild rebuilds the
+          # current sources and does not re-run _service, so a package nothing touched is rebuilt
+          # for nothing - rust-toolchain and php-common sat at 20+ build counts that way.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            changed=$(git ls-files)
+          else
+            base=$EVENT_BEFORE
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+              || ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+              # A new branch or an annotated tag has no usable `before`.
+              base=$(git rev-parse --verify --quiet 'HEAD~1' || true)
+            fi
+            if [ -n "$base" ]; then
+              changed=$(git diff --name-only "$base" HEAD)
+            else
+              changed=$(git ls-files)
+            fi
+          fi
+
+          pkgs=""
+          add() {
+            for p in "$@"; do
+              case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac
+            done
+          }
+
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              obs/packages/*/*)
+                pkg=${file#obs/packages/}
+                add "${pkg%%/*}"
+                ;;
+              # The packaging scripts are a BuildRequires of the plugin packages and are rebuilt
+              # from main through their _service; volucer-packaging-scripts is a server-side
+              # tar_scm so the package needs its service run (osc service rr) before a rebuild
+              # picks the new scripts up.
+              scripts/package-plugin.sh|scripts/assemble-distro-sdk.sh)
+                add volucer-packaging-scripts volucer-php-plugin
+                ;;
+              scripts/gen-pecl.py*)
+                add php-redis php-apcu php-igbinary php-msgpack php-mongodb php-imagick \
+                  php-xdebug php-uuid php-yaml php-memcached php-swoole
+                ;;
+            esac
+          done <<EOF
+          $changed
+          EOF
+
+          if [ -z "$pkgs" ]; then
+            echo "no OBS package recipes changed; nothing to trigger"
+            exit 0
+          fi
+
           # A `rebuild` token is used through /trigger/rebuild, not /source/...?cmd=rebuild.
           # Everything lives in one project, home:sailantis, with one repository per
           # distribution; a package rebuild is requested for every repository.
           project="home:sailantis"
           failed=0
-          for pkg in rust-toolchain volucer volucer-packaging-scripts volucer-php-plugin php php-common php-redis php-apcu php-igbinary php-msgpack php-mongodb php-imagick php-xdebug php-uuid php-yaml php-memcached php-swoole; do
+          for pkg in $pkgs; do
             body=$(mktemp)
             code=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
               -H "Authorization: Token $OBS_TOKEN" \

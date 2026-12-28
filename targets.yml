@@ -18,7 +18,9 @@ obs:
   instance: "https://build.opensuse.org"
   # Single project; the OBS account is configured in CI secrets, not committed here.
   project: "home:sailantis"
-  # Packages triggered on push/tag (all live in the project above).
+  # Packages in the project (all live in the project above). The trigger-obs.yml workflow only
+  # rebuilds those whose recipe under obs/packages/<name>/ changed in the push, or whose shared
+  # script changed, so this list is an inventory rather than a rebuild-on-every-push list.
   packages:
     - rust-toolchain
     - volucer

@@ -8,6 +8,6 @@ Homepage: https://github.com/sailantis/volucer-php-plugin
 
 Package: volucer-php@FLAVOR@
 Architecture: amd64 arm64
-Depends: ${shlibs:Depends}, ${misc:Depends}, volucer (>= @VOLUCER_VERSION@), libphp@PHPVER@-embed | php@PHPVER@-embed
+Depends: ${shlibs:Depends}, ${misc:Depends}, volucer (>= 0.10.0~rc.5), libphp@PHPVER@-embed | php@PHPVER@-embed
 Description: Volucer PHP @FLAVOR@ plugin
  The Volucer PHP @FLAVOR@ plugin: loadable module, manifest and isolated host.

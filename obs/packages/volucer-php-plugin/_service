@@ -3,7 +3,7 @@
     <param name="scm">git</param>
     <param name="url">https://github.com/sailantis/volucer-php-plugin.git</param>
     <param name="revision">v0.1.0-rc.1</param>
-    <param name="version">0.10.0~rc.7</param>
+    <param name="version">0.1.0~rc.1</param>
     <param name="filename">volucer-php-plugin</param>
   </service>
   <service name="recompress">

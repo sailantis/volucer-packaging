@@ -4,7 +4,7 @@
 %global debug_package %{nil}
 
 Name:           volucer-packaging-scripts
-Version:        0.10.0~rc.7
+Version:        1.0.0
 Release:        1%{?dist}
 Summary:        Shared packaging scripts for Volucer PHP plugin builds
 License:        MIT
@@ -29,6 +29,10 @@ install -Dm755 scripts/package-plugin.sh %{buildroot}%{_datadir}/volucer-packagi
 %{_datadir}/volucer-packaging/scripts/package-plugin.sh
 
 %changelog
+* Mon Dec 28 2026 Sailantis <noreply@sailantis.dev> - 1.0.0-1
+- Package the scripts with their own version instead of Volucer's: a Volucer release no longer
+  bumps this package, so the plugin packages that build-require it are not rebuilt for nothing
+
 * Sun Dec 27 2026 Sailantis <noreply@sailantis.dev> - 0.10.0~rc.7-1
 - Update packaging scripts: strip the plugin binaries and rewrite SUMS over the final bytes
 

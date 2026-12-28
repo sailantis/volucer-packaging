@@ -237,10 +237,10 @@ mirror network), rebuilds a package when a source file changes, and has no conce
 Keeping the repositories current is therefore our job, and it consists of three recurring tasks:
 
 1. **Upstream versions.** PHP releases (8.5.x, 8.3.x) mean bumping `_service` and the thin specs
-   of `php` and `volucer-php-plugin`, plus the PECL versions in `scripts/gen-pecl.py`; PECL
-   releases mean running `gen-pecl.py` and pushing the regenerated packages. Both are a single
-   edit and a `osc ci`/`git push`; the packages rebuild against all 13 repositories and
-   both architectures on their own.
+   of `php`, plus the PECL versions in `scripts/gen-pecl.py`; PECL releases mean running
+   `gen-pecl.py` and pushing the regenerated packages. Both are a single edit and a
+   `osc ci`/`git push`; the packages rebuild against all 13 repositories and both architectures
+   on their own.
 2. **PECL compatibility.** A new PHP branch can drop an extension (as igbinary 3.2.16 was
    incompatible with 8.5), so the generator carries one version per module; when a module does
    not build, it is bumped in the table and the package regenerated.
@@ -248,8 +248,29 @@ Keeping the repositories current is therefore our job, and it consists of three 
    always re-run those services instead of reusing stale sources; the `trigger-obs.yml` workflow
    re-triggers rebuilds after a push so the matrix is rebuilt on demand.
 
-`.github/workflows/trigger-obs.yml` triggers the rebuilds, and the OBS web UI (or `osc results`)
-is the monitoring surface: an `unresolvable` or `failed` package shows up there.
+`.github/workflows/trigger-obs.yml` triggers only the packages whose recipe under
+`obs/packages/<name>/` changed in the push (plus the plugin packages when a shared packaging
+script changed, and the PECL packages when `gen-pecl.py` did), because `/trigger/rebuild`
+rebuilds the current sources and does not re-run `_service`: a package nothing touched would
+otherwise be rebuilt for nothing. A `workflow_dispatch` run triggers everything. The OBS web UI
+(or `osc results`) is the monitoring surface: an `unresolvable` or `failed` package shows up
+there.
+
+### Package versions
+
+`volucer` and the PHP stack follow Volucer's and PHP's upstream releases. The plugin packages and
+`volucer-packaging-scripts` are versioned independently: `volucer-php-plugin` follows the plugin's
+own releases (`v0.1.0-rc.1`) and the scripts carry `1.0.0`, so a Volucer release bumps neither and
+neither is rebuilt for it. The plugin's dependency on the engine is a compatibility floor
+(`volucer >= 0.10.0~rc.5`, the first release with `volucer plugin verify` and the manifest's
+`config_file` field), and the manifest declares `abi = "1.0"`, so a newer Volucer satisfies it
+without rebuilding the plugin.
+
+The plugin packages published before that split were `0.10.0~rc.7`; their own version sorts below
+it, which is why RPM sets `Epoch: 1` and DEB `Version: 1:`. Alpine has no epoch, so the plugin
+lives in its own `alpine/volucer-php-plugin` APKBUILD and an installed `0.10.0_rc7-r0` package is
+not offered `0.1.0_rc1-r0` by `apk upgrade` (which never downgrades); install it with
+`apk add volucer-php85-nts=0.1.0_rc1-r0` or `apk upgrade --available`.
 
 ## Public mirror
 
@@ -372,7 +393,9 @@ obs/
     volucer-php-plugin/             plugin package per PHP branch and threading flavour
 alpine/
   php85-zts/                        the ZTS PHP 8.5 stack (APKBUILD, patches, fpm init/logrotate)
-  volucer/                          volucer, -openrc, -php85-nts and -php85-zts
+  volucer/                          volucer and volucer-openrc
+  volucer-php-plugin/               volucer-php85-nts and volucer-php85-zts (the plugin's own
+                                    version, independent of Volucer's)
   alpine-keys/volucer.rsa.pub       public abuild key the APK repository is signed with
 .github/workflows/
   alpine.yml                        builds Alpine APKs for x86_64 and aarch64

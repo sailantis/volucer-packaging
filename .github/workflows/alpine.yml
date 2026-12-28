@@ -3,11 +3,13 @@ name: Alpine APK
 # Builds the Alpine v3.23 APK repository for x86_64 and aarch64 and publishes it to
 # https://repo.volucer.dev/alpine/3.23/<arch>/.
 #
-# Two APKBUILDs build in one abuild repository per architecture:
-#   alpine/php85-zts   PHP 8.5 with --enable-zts, which Alpine itself does not ship and which
-#                      Volucer's embedded_language backend requires
-#   alpine/volucer     the server plus volucer-php85-nts (against Alpine's php85) and
-#                      volucer-php85-zts (against php85-zts)
+# Three APKBUILDs build in one abuild repository per architecture, in this order:
+#   alpine/php85-zts            PHP 8.5 with --enable-zts, which Alpine itself does not ship
+#                               and which Volucer's embedded_language backend requires
+#   alpine/volucer              the server
+#   alpine/volucer-php-plugin   volucer-php85-nts (against Alpine's php85) and
+#                               volucer-php85-zts (against php85-zts); versioned after the
+#                               plugin release, so it is built after the server it requires
 #
 # The repository index and every package are signed with one persistent abuild RSA key; the
 # public half is published at https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub.
@@ -82,20 +84,24 @@ jobs:
                 echo "PACKAGER=\"Sailantis <noreply@sailantis.dev>\""
               } >> /home/builder/.abuild/abuild.conf
 
-              # Both APKBUILDs live directly under the v3.23 directory, which is also the
+              # All APKBUILDs live directly under the v3.23 directory, which is also the
               # repository name abuild publishes into.
-              mkdir -p /work/v3.23/php85-zts /work/v3.23/volucer /work/scripts
+              mkdir -p /work/v3.23/php85-zts /work/v3.23/volucer \
+                /work/v3.23/volucer-php-plugin /work/scripts
               cp -a /src/alpine/php85-zts/APKBUILD /src/alpine/php85-zts/*.patch \
                 /src/alpine/php85-zts/*.initd /src/alpine/php85-zts/*.logrotate \
                 /work/v3.23/php85-zts/
               cp -a /src/alpine/volucer/APKBUILD /src/alpine/volucer/volucer.initd \
                 /src/alpine/volucer/volucer.pre-install /work/v3.23/volucer/
+              cp -a /src/alpine/volucer-php-plugin/APKBUILD /work/v3.23/volucer-php-plugin/
               install -m 755 /src/scripts/assemble-distro-sdk.sh \
                 /src/scripts/package-plugin.sh /work/scripts/
 
               chown -R builder:builder /work /home/builder
 
-              for pkg in php85-zts volucer; do
+              # php85-zts first (volucer-php85-zts depends on its -common), then the server, then
+              # the plugin packages, which require volucer>=0.10.0_rc5 from this repository.
+              for pkg in php85-zts volucer volucer-php-plugin; do
                 su builder -c "cd /work/v3.23/$pkg && abuild -r -K -P /work/out"
               done
 

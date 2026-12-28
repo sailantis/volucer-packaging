@@ -1,14 +1,11 @@
-# Alpine APKBUILD for Volucer and its PHP plugin packages.
+# Alpine APKBUILD for Volucer.
 #
 # Packages:
 #   volucer             the server binary, /etc/volucer and /usr/lib/volucer/plugins
 #   volucer-openrc      the OpenRC service (pulled in automatically when openrc is installed)
-#   volucer-php85-nts   PHP 8.5 plugin against Alpine's php85 (NTS, /etc/php85)
-#   volucer-php85-zts   PHP 8.5 plugin against php85-zts from alpine/php85-zts (ZTS)
 #
-# Volucer's embedded_language backend loads a ZTS module only ("A module must be ZTS"); the NTS
-# package serves embedded_prefork and the isolated host. Alpine ships no ZTS PHP, which is why
-# alpine/php85-zts exists as a separate APKBUILD in this repository.
+# The PHP plugin packages are built by alpine/volucer-php-plugin, which carries the plugin's
+# own version (v0.1.0-rc.1) instead of Volucer's.
 #
 # Built by .github/workflows/alpine.yml.
 
@@ -16,13 +13,10 @@
 pkgname=volucer
 pkgver=0.10.0_rc7
 pkgrel=0
-_pluginver=0.1.0_rc1
 # apk versions cannot contain a hyphen, and the git tags keep the one before the
 # release candidate number that the version spells with an underscore.
 _volucer_tag=v0.10.0-rc.7
-_plugin_tag=v0.1.0-rc.1
 _volucer_dir="volucer-${_volucer_tag#v}"
-_plugin_dir="volucer-php-plugin-${_plugin_tag#v}"
 
 pkgdesc="Cross-platform application server for PHP, Python, Ruby and more"
 url="https://github.com/sailantis/volucer"
@@ -30,36 +24,18 @@ arch="all"
 license="MIT"
 depends="ca-certificates"
 install="$pkgname.pre-install"
-makedepends="cargo rust gcc make cmake samurai nasm perl bash linux-headers git patchelf
-	openssl-dev sqlite-dev zlib-dev oniguruma-dev
-	php85-dev php85-embed
-	php85-zts-dev php85-zts-embed"
+makedepends="cargo rust gcc make cmake samurai nasm perl bash linux-headers git"
 
-# The plugin packages ship libphp.so (a copy of the engine) and volucer_php.so beside their
-# module, both loaded by path with dlopen rather than linked against. Left unmasked, abuild
-# would record them as provided sonames, and apk refuses to install two packages that provide
-# the same one - which would make the NTS and ZTS plugin packages mutually exclusive.
-somask="libphp.so volucer_php.so"
-
-subpackages="$pkgname-openrc
-	$pkgname-php85-nts:split_nts
-	$pkgname-php85-zts:split_zts"
-# The packaging scripts verify the plugin packages at package time, and Volucer's own test suite
-# needs a PHP + nginx fixture.
+subpackages="$pkgname-openrc"
+# Volucer's own test suite needs a PHP + nginx fixture, which is not what this package ships.
 options="!check"
 
-# The plugin build scripts live in this repository, outside the two release tarballs.
 source="$pkgname-$pkgver.tar.gz::https://github.com/sailantis/volucer/archive/$_volucer_tag.tar.gz
-	volucer-php-plugin-$_pluginver.tar.gz::https://github.com/sailantis/volucer-php-plugin/archive/$_plugin_tag.tar.gz
-	$pkgname.initd
-	../../scripts/assemble-distro-sdk.sh
-	../../scripts/package-plugin.sh"
+	$pkgname.initd"
 builddir="$srcdir/$_volucer_dir"
 
 # abuild's cargo profile is tuned for size (opt-level=s, panic=abort, fat LTO). Volucer's release
-# profile is thin LTO at -O3, and the PHP module catches panics with catch_unwind, which needs
-# unwinding frames. abuild sources default.conf again for every split function, so these are
-# re-exported inside each of them as well.
+# profile is thin LTO at -O3 and unwinds panics, which the PHP module's catch_unwind relies on.
 _cargo_profile() {
 	export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
 	export CARGO_PROFILE_RELEASE_LTO=thin
@@ -71,9 +47,6 @@ prepare() {
 	default_prepare
 
 	cd "$srcdir/$_volucer_dir"
-	cargo fetch --locked
-
-	cd "$srcdir/$_plugin_dir"
 	cargo fetch --locked
 }
 
@@ -92,42 +65,7 @@ package() {
 	install -d "$pkgdir"/etc/volucer "$pkgdir"/usr/lib/volucer/plugins
 }
 
-# Build the plugin module and assemble its package directory:
-#   $1  flavour (nts|zts), which is also the package directory suffix
-#   $2  php-config program the SDK is staged from
-_split_plugin() {
-	local flavour="$1" config="$2" sdk plugindir f
-
-	_cargo_profile
-	sdk="$srcdir/php-sdk-$flavour"
-	plugindir="$subpkgdir/usr/lib/volucer/plugins/php-8.5-$flavour"
-
-	bash "$srcdir"/assemble-distro-sdk.sh --php-config "$config" --dest "$sdk"
-	bash "$srcdir"/package-plugin.sh \
-		--src "$srcdir/$_plugin_dir" --sdk "$sdk" --out "$plugindir" \
-		--php-config "$config" --flavour "$flavour"
-
-	# package-plugin.sh strips the staged binaries and writes SUMS over them; abuild strips
-	# afterwards, which is idempotent for an already stripped file. That ordering matters:
-	# `volucer plugin verify` refuses a package whose SUMS no longer match the binaries.
-}
-
-split_nts() {
-	pkgdesc="Volucer PHP 8.5 plugin for Alpine's php85 (NTS)"
-	depends="volucer php85-common"
-	_split_plugin nts php-config85
-}
-
-split_zts() {
-	pkgdesc="Volucer PHP 8.5 plugin for the thread-safe php85-zts stack"
-	depends="volucer php85-zts-common"
-	_split_plugin zts php-config85-zts
-}
-
 sha512sums="
 420e70a9a5d492515cd143e0e7f02e930eef6e04f047cf0e8f56f99a04702a98ead220c7bbace3f072deed37e61471ff218339b1ee735a566aafcbe3f2984bd6  volucer-0.10.0_rc7.tar.gz
-2f2c3e2eaab7a3e85f8ce4a02d9b9d1cd8763f78397835b12e5a8ad26ce615af63ec5a1def23b77b7894e6464d010a2ca58dd9eef65f4814bcb40e9fe1c57c9a  volucer-php-plugin-0.1.0_rc1.tar.gz
 791f64a11757182e64dc1fbc94e8e9f0b065dd2157518d3de7be54f5934d08dc50e5006fe71af60137dd8c90b56b18e1962fe4ece941dba9b9fce3f4d6e791ec  volucer.initd
-7e5581d2d8a25aae7b8a74ff82ecf6442f5f7a05acdf525956afe7be19130de97b6dcde466cebc14f84c2ad442f5d1162dfa959183b70573c721ed644321df68  assemble-distro-sdk.sh
-b932eabb739ccd9719946339a0ede9f2585ffb85867186e87531f41d0038bf286c8fffde18aeac096575c1c4e7110f8a46b06717993c93c8ed10434ba759763c  package-plugin.sh
 "
