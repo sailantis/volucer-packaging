@@ -17,7 +17,7 @@
 
 Name:           php%{php_fullver}-swoole
 Version:        6.3.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Swoole coroutine and async programming framework for PHP
 
 License:        PHP-3.01 and MIT and BSD-3-Clause
@@ -27,6 +27,7 @@ Source0:        swoole-6.3.2.tgz
 BuildRequires:  gcc gcc-c++ make autoconf pkgconf-pkg-config
 BuildRequires:  php%{php_fullver}-devel
 BuildRequires:  php%{php_fullver}-common
+Requires:       php%{php_fullver}-curl
 %if 0%{?fedora}
 BuildRequires:  openssl-devel libcurl-devel zlib-devel c-ares-devel brotli-devel libzstd-devel
 %endif
@@ -88,5 +89,6 @@ done
 %{php_dir}/apache2/conf.d/*
 
 %changelog
-* Wed Dec 23 2026 Sailantis <noreply@sailantis.dev> - 6.3.2-1
-- Initial package
+* Mon Dec 28 2026 Sailantis <noreply@sailantis.dev> - 6.3.2-2
+- Depend on php<v>-curl: the module lists it in zend_module_dep, so PHP refuses to
+  load the extension into an interpreter without it

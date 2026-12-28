@@ -166,8 +166,10 @@ sudo apt update
 DNF (Fedora, EL):
 
 ```sh
-# EL 9 only: libargon2.so.1 and libsodium.so.23 come from EPEL
-sudo dnf install -y epel-release   # EL 9 only
+# EL 9 only: libargon2.so.1 and libsodium.so.23 come from EPEL, and the memcached extension
+# needs libmemcached.so.11 from CRB (disabled by default)
+sudo dnf install -y epel-release                     # EL 9 only
+sudo dnf config-manager --set-enabled crb            # EL 9 only, for php8.5-memcached
 sudo curl -fsSL https://repo.volucer.dev/fedora/44/repodata/repomd.xml.key -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
 sudo tee /etc/yum.repos.d/volucer.repo <<'EOF'
 [volucer]
@@ -180,12 +182,17 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
 EOF
 ```
 
-On EL 9, replace `fedora/44` with `el/9` and install `epel-release` first.
+On EL 9, replace `fedora/44` with `el/9` and run the two `# EL 9 only` commands first.
 
-The PHP plugin packages are separate: `volucer-php8.5-zts` on Fedora, openSUSE, SLES and EL
-(also `8.3-zts`, `8.5-nts`, `8.3-nts`), and `volucer-php85-zts` / `volucer-php85-nts` on Alpine.
-`volucer plugin verify /usr/lib/volucer/plugins/php-8.5-zts` re-checks the installed files
-against the package's `SUMS`.
+The PHP plugin packages are separate and named per flavour: on the RPM repositories
+`volucer-php8.5` (NTS) and `volucer-php8.5-zts` (ZTS) (also `volucer-php8.3`,
+`volucer-php8.3-zts`), on Ubuntu/Debian `volucer-php8.5-nts` and `volucer-php8.5-zts`, and on
+Alpine `volucer-php85-nts` and `volucer-php85-zts`. The plugin directory is named after the
+PHP configuration directory it belongs to (`/etc/php/8.5` or `/etc/php/8.5-zts`), so it is
+`/usr/lib/volucer/plugins/php-8.5-zts` for ZTS and `php-8.5` for the RPM NTS plugin (whose
+package is `volucer-php8.5`, with no `-nts` in the name), while the Ubuntu/Debian and Alpine
+NTS packages install into `php-8.5-nts`. `volucer plugin verify` re-checks the installed
+files against the package's `SUMS`.
 
 zypper (openSUSE, SLES):
 
@@ -211,7 +218,11 @@ sudo apk add volucer-php85-nts
 apk appends `/<arch>` to every line in `/etc/apk/repositories` itself, which is why the line
 names the release directory and not the architecture. The plugin packages are named after the
 flavour (`volucer-php85-nts`, `volucer-php85-zts`) and load from
-`/usr/lib/volucer/plugins/php-8.5-<flavour>/`.
+`/usr/lib/volucer/plugins/php-8.5-<flavour>/`. PECL extensions come from Alpine's own
+`php85-pecl-*` packages (NTS only); the ZTS stack in this repository ships the extensions PHP
+itself builds (`php85-zts-curl`, `-openssl`, `-zip`, ...), so a ZTS extension directory has no
+`php85-pecl-*` equivalent. Alpine ships `php85-pecl-xdebug`'s ini with the
+`zend_extension=xdebug.so` line commented out, so xdebug stays off until that file is edited.
 
 The repository metadata is the OBS project key (`home:sailantis OBS Project`, also shipped in
 every repository as `Release.key` / `repodata/repomd.xml.key`), so the signatures verify
@@ -250,11 +261,35 @@ Keeping the repositories current is therefore our job, and it consists of three 
 
 `.github/workflows/trigger-obs.yml` triggers only the packages whose recipe under
 `obs/packages/<name>/` changed in the push (plus the plugin packages when a shared packaging
-script changed, and the PECL packages when `gen-pecl.py` did), because `/trigger/rebuild`
-rebuilds the current sources and does not re-run `_service`: a package nothing touched would
-otherwise be rebuilt for nothing. A `workflow_dispatch` run triggers everything. The OBS web UI
-(or `osc results`) is the monitoring surface: an `unresolvable` or `failed` package shows up
-there.
+script changed), because `/trigger/rebuild` rebuilds the current sources and does not re-run
+`_service`: a package nothing touched would otherwise be rebuilt for nothing. `gen-pecl.py`
+writes the PECL recipes into `obs/packages/php-<ext>/`, so running it and committing the output
+triggers exactly the extensions that changed; editing the generator without regenerating logs a
+reminder instead of rebuilding all eleven. A `workflow_dispatch` run triggers everything. The
+OBS web UI (or `osc results`) is the monitoring surface: an `unresolvable` or `failed` package
+shows up there.
+
+### Smoke test
+
+`.github/workflows/smoke-test.yml` runs `scripts/test-repo.sh` for every repository in
+`targets.yml`, on both architectures (the arm64 entries run on `ubuntu-24.04-arm`, so the
+container is native). The script installs `volucer`, both plugin flavours and every PHP 8.5
+extension package from `repo.volucer.dev`, then serves a request through each plugin and
+asserts the response: `PHP_ZTS` reports the flavour's threading model and every extension is
+loaded. The two flavours are found through the `threading` field of the installed
+`plugin.toml`, not from an assumed directory name, because the plugin directory is `php-8.5`
+on the RPM NTS package and `php-8.5-nts` on Ubuntu/Debian and Alpine.
+
+The workflow runs on a tag and on `workflow_dispatch`; it is not triggered by every push
+because it installs from the mirror, which syncs 15 minutes after OBS publishes. Run it by
+hand after a mirror sync when checking a recipe change:
+
+```sh
+gh workflow run smoke-test.yml -R sailantis/volucer-packaging --ref main
+```
+
+The EL 9 job enables CRB before installing (`php8.5-memcached` links `libmemcached.so.11`),
+and the Alpine job enables `php85-pecl-xdebug`'s ini, which Alpine ships commented out.
 
 ### Package versions
 
@@ -374,6 +409,9 @@ run without network access, so the Rust packages are built this way:
   leaves the plugin's `libphp.so` symlink dangling.
 - EL 9 builds and installs against EPEL: `libargon2.so.1` and `libsodium.so.23` are not in the
   distribution or in this repository, so `dnf install volucer` needs `epel-release` first.
+  `php8.5-memcached` additionally links `libmemcached.so.11`, which on EL 9 is in CRB
+  (`dnf config-manager --set-enabled crb`); without it only the memcached extension fails to
+  install, every other package resolves.
 
 ## Layout
 
@@ -384,6 +422,8 @@ scripts/
   package-plugin.sh                 build module/host and assemble a plugin package
   make-vendor-tarball.sh            vendor a Rust workspace into vendor.tar.gz for OBS
   gen-pecl.py                       regenerate the 11 PECL OBS packages from one table
+  test-repo.sh                      install a repository's packages in a container and serve
+                                    PHP through both plugin flavours
 obs/
   project/                          OBS project metadata and prjconf (_config)
   packages/
@@ -406,7 +446,8 @@ alpine/
 .github/workflows/
   alpine.yml                        builds Alpine APKs for x86_64 and aarch64
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
-  smoke-test.yml                    installs packages per distro/arch in containers
+  smoke-test.yml                    installs each repository's packages in a container and
+                                    serves PHP through both plugin flavours
 ```
 
 The mirror layout is `<family>/<release>/`, e.g. `ubuntu/24.04/`, `opensuse/leap/16.1/`,

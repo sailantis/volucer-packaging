@@ -16,7 +16,7 @@ Homepage: https://pecl.php.net/package/swoole
 
 Package: php@PHP_FULLVER@-swoole
 Architecture: amd64 arm64
-Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common
+Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common, php@PHP_FULLVER@-curl
 Provides: php-swoole, php@PHP_FULLVER@-swoole
 Description: Swoole coroutine and async programming framework for PHP
  The swoole PECL extension for PHP @PHP_FULLVER@.

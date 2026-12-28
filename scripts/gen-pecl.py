@@ -37,6 +37,21 @@ FLAVORS = [
 ]
 SAPIS = ['cli', 'fpm', 'cgi', 'embed', 'phpdbg', 'litespeed', 'apache2']
 
+# Runtime package dependencies between extensions. A module whose `zend_module_dep` names
+# another module refuses to load into an interpreter that does not have it:
+#   swoole -> curl   ("Cannot load module \"swoole\" because required module \"curl\" is not loaded")
+# Upstream (ondrej) declares php8.5-curl for swoole for the same reason.
+RUNTIME_DEPS = {
+    'swoole': ['curl'],
+}
+
+# Package release per extension (the -<rel> suffix, and the Debian changelog version).
+# Bump it whenever a recipe change has to reach installed systems: a rebuild with the same
+# version and release is never delivered as an upgrade.
+RELEASES = {
+    'swoole': 2,
+}
+
 PECLS = [
     dict(name='redis', ver='6.4.0', directive='extension',
          debs=['liblz4-dev', 'libzstd-dev'],
@@ -135,6 +150,10 @@ def write(path, text):
         fh.write(text)
 
 
+def release(p):
+    return RELEASES.get(p['name'], 1)
+
+
 def fullver(ver, zts):
     return ver + ('-zts' if zts else '')
 
@@ -173,13 +192,13 @@ def gen_dsc(p, ver, zts):
         'Format: 3.0 (quilt)\n'
         'Source: %s\n'
         'Architecture: any\n'
-        'Version: %s-1\n'
+        'Version: %s-%s\n'
         'Maintainer: Sailantis <noreply@sailantis.dev>\n'
         'Build-Depends: %s\n'
         'DEBTRANSFORM-TAR: %s-%s.tgz\n'
-        'OBS-DCH-RELEASE: 1\n'
-        % (pkgname(ver, zts, p['name']), p['ver'], ',\n               '.join(deps),
-           p['name'], p['ver']))
+        'OBS-DCH-RELEASE: %s\n'
+        % (pkgname(ver, zts, p['name']), p['ver'], release(p),
+           ',\n               '.join(deps), p['name'], p['ver'], release(p)))
 
 
 def gen_deb_control(p):
@@ -198,7 +217,8 @@ def gen_deb_control(p):
     out.append('\n')
     out.append('Package: php@PHP_FULLVER@-%s\n' % p['name'])
     out.append('Architecture: amd64 arm64\n')
-    out.append('Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common\n')
+    out.append('Depends: ${shlibs:Depends}, ${misc:Depends}, php@PHP_FULLVER@-common%s\n'
+               % ''.join(', php@PHP_FULLVER@-%s' % dep for dep in RUNTIME_DEPS.get(p['name'], [])))
     out.append('Provides: php-%s, php@PHP_FULLVER@-%s\n' % (p['name'], p['name']))
     out.append('Description: %s\n' % p['summary'])
     out.append(' The %s PECL extension for PHP @PHP_FULLVER@.\n' % p['name'])
@@ -255,13 +275,36 @@ def gen_deb_rules(p):
                directive=p['directive'], sapis=' '.join(SAPIS)))
 
 def gen_deb_changelog(p):
+    entry = '  * Initial package.\n'
+    if release(p) > 1:
+        deps = RUNTIME_DEPS.get(p['name'], [])
+        if deps:
+            entry = ('  * Depend on %s: the module lists it in zend_module_dep, so PHP\n'
+                     '    refuses to load the extension into an interpreter without it.\n'
+                     % ', '.join('php@PHP_FULLVER@-%s' % d for d in deps))
     return (
         'php@PHP_FULLVER@-%s (@PECL_DEBVER@) unstable; urgency=medium\n'
         '\n'
-        '  * Initial package.\n'
+        '%s'
         '\n'
-        ' -- Sailantis <noreply@sailantis.dev>  Wed, 23 Dec 2026 00:00:00 +0000\n'
-        % p['name'])
+        ' -- Sailantis <noreply@sailantis.dev>  %s 00:00:00 +0000\n'
+        % (p['name'], entry,
+           'Mon, 28 Dec 2026' if release(p) > 1 else 'Wed, 23 Dec 2026'))
+
+
+def gen_rpm_changelog(p):
+    """The RPM changelog body for the current release (rpmlint wants version-release here)."""
+    deps = RUNTIME_DEPS.get(p['name'], [])
+    if release(p) > 1 and deps:
+        return ('- Depend on %s: the module lists it in zend_module_dep, so PHP refuses to\n'
+                '  load the extension into an interpreter without it\n'
+                % ', '.join('php<v>-%s' % d for d in deps))
+    return '- Initial package\n'
+
+
+def changelog_date(p):
+    """The changelog date: the initial packaging date until a release bump says otherwise."""
+    return 'Mon Dec 28 2026' if release(p) > 1 else 'Wed Dec 23 2026'
 
 
 def gen_build_script(p):
@@ -298,11 +341,11 @@ def gen_build_script(p):
         'sed -i \\\n'
         '  -e "s|@PHP_FULLVER@|$fullver|g" \\\n'
         '  -e "s|@PHP_EXTDIR@|$extdir|g" \\\n'
-        '  -e "s|@PECL_DEBVER@|%(ver)s-1|g" \\\n'
+        '  -e "s|@PECL_DEBVER@|%(ver)s-%(rel)s|g" \\\n'
         '  debian/control debian/rules debian/changelog\n'
         '\n'
         'exec dpkg-buildpackage -us -uc "$@"\n'
-        % dict(name=p['name'], ver=p['ver']))
+        % dict(name=p['name'], ver=p['ver'], rel=release(p)))
 
 def gen_rpm_excludearch(p):
     # OBS prepends "%define _repository <repository name>" to the build configuration for the
@@ -343,7 +386,7 @@ def gen_rpm_body(p):
 
 Name:           php%%{php_fullver}-%(name)s
 Version:        %(ver)s
-Release:        1%%{?dist}
+Release:        %(rel)s%%{?dist}
 Summary:        %(summary)s
 
 License:        PHP-3.01 and MIT and BSD-3-Clause
@@ -353,7 +396,7 @@ Source0:        %(name)s-%(ver)s.tgz
 BuildRequires:  gcc gcc-c++ make autoconf pkgconf-pkg-config
 BuildRequires:  php%%{php_fullver}-devel
 BuildRequires:  php%%{php_fullver}-common
-%(excludearch)s%%if 0%%{?fedora}
+%(runtime_requires)s%(excludearch)s%%if 0%%{?fedora}
 %(br_fedora)s%%endif
 %%if 0%%{?rhel}
 %(br_rhel)s%%endif
@@ -405,11 +448,14 @@ done
 %(conffiles)s
 
 %%changelog
-* Wed Dec 23 2026 Sailantis <noreply@sailantis.dev> - %(ver)s-1
-- Initial package
-''' % dict(name=p['name'], ver=p['ver'], summary=p['summary'], opts=opts,
+* %(changelog_date)s Sailantis <noreply@sailantis.dev> - %(ver)s-%(rel)s
+%(rpm_changelog)s''' % dict(name=p['name'], ver=p['ver'], summary=p['summary'], opts=opts,
            sapis=' '.join(SAPIS), mods=mods, directive=p['directive'],
+           rel=release(p), rpm_changelog=gen_rpm_changelog(p),
+           changelog_date=changelog_date(p),
            br_fedora=br['fedora'], br_suse=br['suse'], br_rhel=br['rhel'],
+           runtime_requires=''.join('Requires:       php%%{php_fullver}-%s\n' % dep
+                                    for dep in RUNTIME_DEPS.get(p['name'], [])),
            excludearch=gen_rpm_excludearch(p),
            conffiles='\n'.join('%%{php_dir}/%s/conf.d/*' % s for s in SAPIS))
 

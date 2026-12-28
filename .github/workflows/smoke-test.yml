@@ -1,5 +1,13 @@
 name: Smoke test
 
+# Installs volucer, both PHP plugin flavours and the PECL extensions from the published
+# repositories of every target distribution, then serves a request through each flavour and
+# asserts that the expected extensions are loaded.
+#
+# Every repository in targets.yml is exercised on both architectures. The runner's own
+# architecture matches the matrix entry (ubuntu-latest for amd64, ubuntu-24.04-arm for
+# arm64), so the container runs natively and no emulation is involved.
+
 on:
   workflow_dispatch:
   push:
@@ -10,136 +18,72 @@ permissions:
 
 jobs:
   smoke:
-    name: ${{ matrix.image }} (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    name: ${{ matrix.repo }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - image: ubuntu:24.04
-            arch: amd64
-            repo: ubuntu/24.04
-          - image: debian:13
-            arch: amd64
-            repo: debian/13
-          - image: fedora:43
-            arch: amd64
-            repo: fedora/43
-          - image: opensuse/tumbleweed
-            arch: amd64
-            repo: opensuse/tumbleweed
-          - image: almalinux:9
-            arch: amd64
-            repo: el/9
-          - image: alpine:3.23
-            arch: amd64
-            repo: alpine/3.23
-            flavour: apk
+          # Debian/Ubuntu: our plugin packages against Ubuntu/Debian php8.5.
+          - { repo: ubuntu/22.04, image: ubuntu:22.04, arch: amd64, runner: ubuntu-latest }
+          - { repo: ubuntu/24.04, image: ubuntu:24.04, arch: amd64, runner: ubuntu-latest }
+          - { repo: ubuntu/26.04, image: ubuntu:26.04, arch: amd64, runner: ubuntu-latest }
+          - { repo: debian/12, image: debian:12, arch: amd64, runner: ubuntu-latest }
+          - { repo: debian/13, image: debian:13, arch: amd64, runner: ubuntu-latest }
+          - { repo: ubuntu/22.04, image: ubuntu:22.04, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: ubuntu/24.04, image: ubuntu:24.04, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: ubuntu/26.04, image: ubuntu:26.04, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: debian/12, image: debian:12, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: debian/13, image: debian:13, arch: arm64, runner: ubuntu-24.04-arm }
+          # RPM families: our own complete PHP stack.
+          - { repo: fedora/43, image: fedora:43, arch: amd64, runner: ubuntu-latest }
+          - { repo: fedora/44, image: fedora:44, arch: amd64, runner: ubuntu-latest }
+          - { repo: opensuse/tumbleweed, image: opensuse/tumbleweed, arch: amd64, runner: ubuntu-latest }
+          - { repo: opensuse/leap/16.0, image: opensuse/leap:16.0, arch: amd64, runner: ubuntu-latest }
+          - { repo: opensuse/leap/16.1, image: opensuse/leap:16.1, arch: amd64, runner: ubuntu-latest }
+          - { repo: el/9, image: almalinux:9, arch: amd64, runner: ubuntu-latest }
+          - { repo: fedora/43, image: fedora:43, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: fedora/44, image: fedora:44, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: opensuse/tumbleweed, image: opensuse/tumbleweed, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: opensuse/leap/16.0, image: opensuse/leap:16.0, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: opensuse/leap/16.1, image: opensuse/leap:16.1, arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: el/9, image: almalinux:9, arch: arm64, runner: ubuntu-24.04-arm }
+          # Alpine: built and published by CI (alpine.yml), not OBS.
+          - { repo: alpine/3.23, image: alpine:3.23, arch: amd64, runner: ubuntu-latest }
+          - { repo: alpine/3.23, image: alpine:3.23, arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install and verify in a container
+      - name: Install and serve PHP through both plugins
+        env:
+          REPO: ${{ matrix.repo }}
         run: |
           set -eux
           docker run --rm --platform "linux/${{ matrix.arch }}" \
-            -v "$PWD:/packaging:ro" "${{ matrix.image }}" sh -euxc '
-              if command -v apt-get >/dev/null; then
-                apt-get update && apt-get install -y curl ca-certificates
-              elif command -v dnf >/dev/null; then
-                # EL 9 ships curl-minimal, which conflicts with the curl package
-                dnf install -y ca-certificates
-                command -v curl >/dev/null || dnf install -y curl
-              elif command -v zypper >/dev/null; then
-                zypper -n install curl ca-certificates
-              elif command -v apk >/dev/null; then
-                apk add --no-cache curl ca-certificates
-              fi
-              curl -fsSL https://github.com/sailantis/volucer/releases/latest/download/install.sh | sh
-              # the installer edits the shell profile; this non-login shell does not read it
-              PATH="$HOME/.local/bin:$PATH"
-              export PATH
-              volucer --version
-            '
+            -v "$PWD/scripts:/scripts:ro" \
+            "${{ matrix.image }}" sh /scripts/test-repo.sh "$REPO"
 
-      - name: Install volucer and the PHP plugin from the package mirror
+  # SLES 16 is tested on the SUSE base container image (SLFO, the same base the SLE
+  # repositories build against). It has zypper, so the same script drives it.
+  sles:
+    name: sles/${{ matrix.repo }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repo: 16.0, image: 'registry.suse.com/bci/bci-base:16.0', arch: amd64, runner: ubuntu-latest }
+          - { repo: 16.1, image: 'registry.suse.com/bci/bci-base:16.1', arch: amd64, runner: ubuntu-latest }
+          - { repo: 16.0, image: 'registry.suse.com/bci/bci-base:16.0', arch: arm64, runner: ubuntu-24.04-arm }
+          - { repo: 16.1, image: 'registry.suse.com/bci/bci-base:16.1', arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install and serve PHP through both plugins
+        env:
+          REPO: sles/${{ matrix.repo }}
         run: |
           set -eux
           docker run --rm --platform "linux/${{ matrix.arch }}" \
-            -e REPO="${{ matrix.repo }}" "${{ matrix.image }}" sh -euxc '
-              base=https://repo.volucer.dev/$REPO
-              if command -v apt-get >/dev/null; then
-                apt-get update && apt-get install -y ca-certificates curl gnupg
-                install -d -m 755 /etc/apt/keyrings
-                curl -fsSL "$base/Release.key" | gpg --dearmor -o /etc/apt/keyrings/volucer.gpg
-                echo "deb [signed-by=/etc/apt/keyrings/volucer.gpg] $base/ ./" > /etc/apt/sources.list.d/volucer.list
-                apt-get update && apt-get install -y volucer volucer-php8.5-zts
-              elif command -v dnf >/dev/null; then
-                # EL 9 ships curl-minimal, which conflicts with the curl package
-                dnf install -y ca-certificates
-                command -v curl >/dev/null || dnf install -y curl
-                # EL 9 runtime dependencies libargon2.so.1 and libsodium.so.23 come from EPEL
-                if [ "$REPO" = el/9 ]; then dnf install -y epel-release; fi
-                curl -fsSL "$base/repodata/repomd.xml.key" -o /etc/pki/rpm-gpg/RPM-GPG-KEY-volucer
-                printf "[volucer]\nname=Volucer\nbaseurl=%s/\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-volucer\n" "$base" > /etc/yum.repos.d/volucer.repo
-                dnf install -y volucer volucer-php8.5-zts
-              elif command -v zypper >/dev/null; then
-                zypper -n install ca-certificates curl
-                rpm --import "$base/repodata/repomd.xml.key"
-                zypper -n addrepo -G "$base/" volucer
-                zypper -n refresh && zypper -n install volucer volucer-php8.5-zts
-              elif command -v apk >/dev/null; then
-                apk add --no-cache ca-certificates curl
-                curl -fsSL https://repo.volucer.dev/alpine/alpine-keys/volucer.rsa.pub \
-                  -o /etc/apk/keys/volucer.rsa.pub
-                echo "https://repo.volucer.dev/$REPO" >> /etc/apk/repositories
-                apk add --update-cache volucer volucer-php85-zts volucer-php85-nts
-                # the CLI comes from the php85-zts package itself; the plugin packages
-                # only pull the shared config directory
-                apk add --no-cache php85-zts
-              fi
-              volucer --version
-
-              plugdir=/usr/lib/volucer/plugins/php-8.5-zts
-              ls -la "$plugdir"
-              # every file must match the SUMS the package shipped
-              volucer plugin verify "$plugdir"
-              case "$REPO" in
-                alpine/*)
-                  # both plugin flavours must be installable together and verify their own SUMS
-                  volucer plugin verify /usr/lib/volucer/plugins/php-8.5-nts
-                  php85-zts -v | grep -q ZTS ;;
-              esac
-
-              # the module actually loads into this Volucer and answers a request, which also
-              # proves the engine dependency and its libphp.so symlink resolve
-              mkdir -p /srv/app/public
-              printf "%s\n" "<?php echo \"php \", PHP_VERSION, \" zts=\", PHP_ZTS ? 1 : 0, PHP_EOL;" > /srv/app/public/index.php
-              printf "%s\n" \
-                "[server]" \
-                "http = \"127.0.0.1:8080\"" \
-                "document_root = \"./public\"" \
-                "front_controller = \"index.php\"" \
-                "" \
-                "[backends.app]" \
-                "kind = \"embedded_language\"" \
-                "module = \"$plugdir/volucer_php.so\"" \
-                "request_timeout = \"30s\"" > /srv/app/volucer.toml
-              cd /srv/app
-              volucer check
-              volucer serve >/srv/app/serve.log 2>&1 &
-              pid=$!
-              out=
-              i=0
-              while [ $i -lt 10 ]; do
-                sleep 1
-                out=$(curl -fsS http://127.0.0.1:8080/ 2>/dev/null || true)
-                [ -n "$out" ] && break
-                i=$((i + 1))
-              done
-              kill $pid 2>/dev/null || true
-              echo "response: $out"
-              case "$out" in
-                *zts=1*) ;;
-                *) cat /srv/app/serve.log; echo "embedded_language did not serve PHP"; exit 1 ;;
-              esac
-            '
+            -v "$PWD/scripts:/scripts:ro" \
+            "${{ matrix.image }}" sh /scripts/test-repo.sh "$REPO"

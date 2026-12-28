@@ -56,6 +56,7 @@ jobs:
             done
           }
 
+          generator_changed=0
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
@@ -70,14 +71,28 @@ jobs:
               scripts/package-plugin.sh|scripts/assemble-distro-sdk.sh)
                 add volucer-packaging-scripts volucer-php-plugin
                 ;;
+              # gen-pecl.py writes the PECL recipes committed under obs/packages/php-<ext>/, so a
+              # regenerated package is picked up by the rule above. The generator itself is not
+              # enough: an edit without regenerating changes nothing that is built, and
+              # triggering all 11 extensions would rebuild ten unchanged ones.
               scripts/gen-pecl.py*)
-                add php-redis php-apcu php-igbinary php-msgpack php-mongodb php-imagick \
-                  php-xdebug php-uuid php-yaml php-memcached php-swoole
+                generator_changed=1
                 ;;
             esac
           done <<EOF
           $changed
           EOF
+
+          if [ "$generator_changed" = 1 ]; then
+            pecl_changed=0
+            for p in $pkgs; do
+              case "$p" in php-redis|php-apcu|php-igbinary|php-msgpack|php-mongodb|php-imagick|php-xdebug|php-uuid|php-yaml|php-memcached|php-swoole) pecl_changed=1 ;; esac
+            done
+            if [ "$pecl_changed" = 0 ]; then
+              echo "scripts/gen-pecl.py changed but no PECL recipe under obs/packages/ did;"
+              echo "run scripts/gen-pecl.py and commit the regenerated packages"
+            fi
+          fi
 
           if [ -z "$pkgs" ]; then
             echo "no OBS package recipes changed; nothing to trigger"
