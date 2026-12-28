@@ -75,7 +75,7 @@ install_packages() {
     elif command -v zypper >/dev/null 2>&1; then
         zypper -n install ca-certificates curl
         rpm --import "$BASE/repodata/repomd.xml.key"
-        zypper -n addrepo -G "$BASE/" volucer
+        zypper -n addrepo "$BASE/" volucer
         zypper -n --gpg-auto-import-keys refresh
         # shellcheck disable=SC2046
         zypper -n install volucer volucer-php8.5-zts volucer-php8.5 $(ext_pkgs 8.5)

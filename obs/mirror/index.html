@@ -61,7 +61,7 @@ from EPEL.</small></p>
 
 <p>zypper (openSUSE, SLES):</p>
 <pre>sudo rpm --import https://repo.volucer.dev/opensuse/tumbleweed/repodata/repomd.xml.key
-sudo zypper addrepo -G https://repo.volucer.dev/opensuse/tumbleweed/ volucer
+sudo zypper addrepo https://repo.volucer.dev/opensuse/tumbleweed/ volucer
 sudo zypper refresh
 sudo zypper install volucer</pre>
 
@@ -74,6 +74,6 @@ sudo apk add volucer-php85-zts php85-zts-embed php85-zts-openssl
 # embedded_prefork and the isolated host run on Alpine's own php85:
 sudo apk add volucer-php85-nts</pre>
 
-<p><small>APT and RPM metadata and every RPM package are signed with the Volucer repository key, also available as <a href="volucer.asc">volucer.asc</a> and in every repository as <code>Release.key</code> / <code>repodata/repomd.xml.key</code>. The Alpine repository is built in GitHub Actions and signed with the abuild key published at <code>alpine/alpine-keys/volucer.rsa.pub</code>. Packages live in a content-addressed pool, so a package URL never changes its bytes; each repository is published by swapping in a complete new tree, and the previous generation stays available for clients that already fetched older metadata. After a distribution release upgrade, update the URL in your repository configuration to the new release's directory. Source: <a href="https://github.com/sailantis/volucer-packaging">sailantis/volucer-packaging</a>.</small></p>
+<p><small>APT and RPM metadata and every RPM package are signed with the Volucer repository key (<code>Volucer Repository Signing Key &lt;repo@volucer.dev&gt;</code>, fingerprint <code>3A2B EE8B 01DD 1A61 A3C3 72C3 EE7A 98E1 2F5A C17C</code>), also available as <a href="volucer.asc">volucer.asc</a> and in every repository as <code>Release.key</code> / <code>repodata/repomd.xml.key</code>. The Alpine repository is built in GitHub Actions and signed with the abuild key published at <code>alpine/alpine-keys/volucer.rsa.pub</code>. Packages live in a content-addressed pool, so a package URL never changes its bytes; each repository is published by swapping in a complete new tree, and the previous generation stays available for clients that already fetched older metadata. After a distribution release upgrade, update the URL in your repository configuration to the new release's directory. Source: <a href="https://github.com/sailantis/volucer-packaging">sailantis/volucer-packaging</a>.</small></p>
 </body>
 </html>

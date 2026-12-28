@@ -198,7 +198,7 @@ zypper (openSUSE, SLES):
 
 ```sh
 sudo rpm --import https://repo.volucer.dev/opensuse/tumbleweed/repodata/repomd.xml.key
-sudo zypper addrepo -G https://repo.volucer.dev/opensuse/tumbleweed/ volucer
+sudo zypper addrepo https://repo.volucer.dev/opensuse/tumbleweed/ volucer
 sudo zypper refresh
 ```
 
@@ -480,7 +480,8 @@ run without network access, so the Rust packages are built this way:
   otherwise picks an Apache module, whose `libphp8.3.so` lives in httpd's module directory and
   leaves the plugin's `libphp.so` symlink dangling.
 - EL 9 builds and installs against EPEL: `libargon2.so.1` and `libsodium.so.23` are not in the
-  distribution or in this repository, so `dnf install volucer` needs `epel-release` first.
+  distribution or in this repository, so installing the PHP plugin packages needs `epel-release`
+  first (`volucer` itself installs without it).
   `php8.5-memcached` additionally links `libmemcached.so.11`, which on EL 9 is in CRB
   (`dnf config-manager --set-enabled crb`); without it only the memcached extension fails to
   install, every other package resolves.
