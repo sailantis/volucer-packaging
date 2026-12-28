@@ -1,12 +1,12 @@
 [Unit]
-Description=Mirror the published home:sailantis OBS repositories
+Description=Publish the Volucer package mirror (repo.volucer.dev)
 Documentation=https://github.com/sailantis/volucer-packaging
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/sync-volucer-repo.py
+ExecStart=/usr/local/sbin/volucer-repo-publish.py sync
 TimeoutStartSec=30min
 Nice=10
 IOSchedulingClass=best-effort

@@ -118,6 +118,11 @@ jobs:
       # Publishes every build: the APKBUILDs pin the exact versions, so a rebuild of an
       # unchanged recipe is idempotent, and a version bump on main has to reach the mirror
       # without waiting for a tag.
+      #
+      # The upload goes to the staging directory, not into the live tree: the host verifies the
+      # signed APKINDEX and every package against it, then swaps the whole repository tree in
+      # one step (volucer-repo-publish.py alpine). The deploy key is restricted on the host to
+      # an rrsync into /var/srv/volucer-repo.incoming plus that one publish command.
       - name: Publish to repo.volucer.dev
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
@@ -133,11 +138,9 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' '135.181.172.120 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJz+OoTw2jokeYMuwGILz+iY07lYXvSoDrgvj6q9o6e4' \
             >> ~/.ssh/known_hosts
-          # The deploy key is restricted on the host to `rrsync /var/srv/volucer-repo`.
           ssh_cmd="ssh -i $HOME/.ssh/id_ed25519"
-          rsync -av --chmod=D755,F644 -e "$ssh_cmd" \
+          rsync -av --delete --delay-updates --chmod=D755,F644 -e "$ssh_cmd" \
             output/apk/ \
             "deploy@135.181.172.120:alpine/3.23/${{ matrix.arch }}/"
-          rsync -av --chmod=F644 -e "$ssh_cmd" \
-            output/apk/volucer.rsa.pub \
-            "deploy@135.181.172.120:alpine/alpine-keys/volucer.rsa.pub"
+          ssh -i "$HOME/.ssh/id_ed25519" \
+            deploy@135.181.172.120 publish-alpine 3.23 "${{ matrix.arch }}"

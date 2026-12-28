@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run the publisher for an Alpine upload as root. The deploy key reaches this only through
+# /usr/local/sbin/volucer-apk-deploy and the sudoers rule for this file, so it accepts exactly
+# two arguments and nothing else: the release directory name and the architecture.
+set -eu
+
+[ $# -eq 2 ] || { echo "usage: $0 <release> <arch>" >&2; exit 2; }
+case "$1" in
+    ""|*[!0-9.]*) echo "bad release" >&2; exit 2 ;;
+esac
+case "$2" in
+    x86_64|aarch64) ;;
+    *) echo "bad arch" >&2; exit 2 ;;
+esac
+
+exec /usr/local/sbin/volucer-repo-publish.py alpine "$1" "$2"

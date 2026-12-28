@@ -130,8 +130,9 @@ add them (or drop them once upstream has the fix).
 
 OBS publishes the signed APT and DNF repositories under
 `https://download.opensuse.org/repositories/home:/sailantis/<repository>/`. Users install from
-our own mirror `https://repo.volucer.dev/<family>/<release>/` (`base_url` in `targets.yml`),
-which is a copy of the same OBS-published files:
+our own mirror `https://repo.volucer.dev/<family>/<release>/`, which mirrors the package files
+OBS publishes and regenerates and signs the metadata itself (see
+[Public mirror](#public-mirror)):
 
 ```text
 https://repo.volucer.dev/ubuntu/24.04/
@@ -144,12 +145,11 @@ https://repo.volucer.dev/alpine/3.23/
 ```
 
 The public paths are lowercase, distro family first, then release; `REPO_MAP` in
-`obs/mirror/sync-volucer-repo.py` maps the OBS repository names (`xUbuntu_24.04`,
-`openSUSE_Leap_16.1`, ...) onto them. Metadata paths are relative, so the mapping does not
-change any checksum or signature. OBS's own `home:sailantis.repo` / `home:sailantis.list` files
-are not mirrored because they embed the OBS URL and the `xUbuntu_` paths; use the snippets
-below. The mirror used to answer on `repo.sailantis.dev` and `apk.sailantis.dev`; both now
-redirect to `repo.volucer.dev`.
+`obs/mirror/volucer-repo-publish.py` maps the OBS repository names (`xUbuntu_24.04`,
+`openSUSE_Leap_16.1`, ...) onto them. OBS's own `home:sailantis.repo` / `home:sailantis.list`
+files are not mirrored because they embed the OBS URL and the `xUbuntu_` paths; use the
+snippets below. The mirror used to answer on `repo.sailantis.dev` and `apk.sailantis.dev`;
+both now redirect to `repo.volucer.dev`.
 
 ### Installing
 
@@ -224,11 +224,11 @@ itself builds (`php85-zts-curl`, `-openssl`, `-zip`, ...), so a ZTS extension di
 `php85-pecl-*` equivalent. Alpine ships `php85-pecl-xdebug`'s ini with the
 `zend_extension=xdebug.so` line commented out, so xdebug stays off until that file is edited.
 
-The repository metadata is the OBS project key (`home:sailantis OBS Project`, also shipped in
-every repository as `Release.key` / `repodata/repomd.xml.key`), so the signatures verify
-unchanged against the mirror. The Alpine repository is not built by OBS: it is built in GitHub
-Actions, and its index and packages are signed with our own abuild key
-(`alpine/alpine-keys/volucer.rsa.pub`).
+The repository metadata and every RPM package are signed with our own key (`Volucer Repository
+Signing Key <repo@volucer.dev>`), published as `https://repo.volucer.dev/volucer.asc` and in
+every repository as `Release.key` / `repodata/repomd.xml.key`, so one key covers APT, DNF and
+zypper. The Alpine repository is not built by OBS: it is built in GitHub Actions, and its index
+and packages are signed with our abuild key (`alpine/alpine-keys/volucer.rsa.pub`).
 
 The repository directory names the release, so **after a distribution release upgrade the URL
 must be changed** to the new release's directory (APT cannot substitute a codename or version
@@ -239,7 +239,7 @@ keep installing the old release's packages. The same applies to DNF and zypper r
 files.
 
 Alpine APKs are built in GitHub Actions and published to `https://repo.volucer.dev/alpine/`
-(see [Alpine](#alpine)).
+(see [Public mirror](#public-mirror)).
 
 ## Maintenance
 
@@ -311,36 +311,108 @@ not offered `0.1.0_rc1-r0` by `apk upgrade` (which never downgrades); install it
 
 OBS is a build service, not a CDN: it publishes only through `download.opensuse.org` (a
 redirector in front of a few mirrors and the openSUSE CDN), which has rate limits and no
-guarantee about content or uptime. We therefore serve `https://repo.volucer.dev/` ourselves:
+guarantee about content or uptime, and it republishes a rebuilt package under the same file
+name. We therefore serve `https://repo.volucer.dev/` ourselves from a content-addressed,
+signed, atomically published tree.
 
-- **On the host:** `/usr/local/sbin/sync-volucer-repo.py` (from `obs/mirror/`) runs from
-  `volucer-repo-sync.timer` every 15 minutes. It lists the published files through the
+**Layout.** `<family>/<release>/` is one repository (`ubuntu/24.04`, `opensuse/leap/16.1`,
+`el/9`, ...); `REPO_MAP` in `obs/mirror/volucer-repo-publish.py` maps OBS's build-system names
+onto those paths.
+
+```text
+<repo>/pool/sha256/<xx>/<sha256>/<file>    packages, addressed by the hash of the bytes
+<repo>/Packages, Packages.gz, by-hash/...  DEB index (by-hash/SHA256 and /SHA512)
+<repo>/Release, InRelease, Release.gpg, Release.key
+<repo>/repodata/repomd.xml, <sha256>-primary.xml.gz, ..., repomd.xml.asc, repomd.xml.key
+alpine/<release>/<arch>/                   APK repository
+volucer.asc                                the signing key, one file for every repository
+```
+
+- **Content-addressed packages.** A package lives under the sha256 of the exact bytes served,
+  so a URL never changes its content and nginx marks the pool `immutable`. OBS rebuilds a
+  package in place when its sources change and the version/release stays the same; on our
+  mirror that just produces a new directory, and the metadata points at it. (Alpine packages
+  are the exception: `apk` indexes carry no path, so they keep their name and a rebuild has to
+  bump `pkgrel`. The publish helper logs a warning when an APK's bytes changed under the same
+  name, and APKs are cached for an hour rather than forever so such a rebuild still reaches
+  clients.)
+- **We sign everything.** Metadata is generated here, not copied from OBS: `apt-ftparchive
+  packages` over the staged pool, `Release` with `Acquire-By-Hash: yes`, `InRelease` clearsigned;
+  `createrepo_c` for RPM, `repomd.xml` detached-signed. RPM packages are re-signed with
+  `rpm --addsign` so no OBS signature is left on a file whose name or URL we changed. One key
+  (`Volucer Repository Signing Key <repo@volucer.dev>`) covers both formats. Alpine stays
+  signed by abuild in CI; the host verifies the signature and every `C:` checksum and `S:` size
+  against `APKINDEX.tar.gz` instead of re-signing.
+- **Atomic publication.** `/var/srv/volucer-repo` is what nginx serves. A publish builds a
+  complete new tree in `/var/srv/volucer-repo.staging` (hardlinking unchanged files, writing new
+  metadata), verifies every signature and checksum, copies the previous generation over, and
+  exchanges the two directories with `renameat2(RENAME_EXCHANGE)` — one atomic rename on XFS.
+  Clients see the old tree or the new one, never a mix, and an in-flight download keeps its open
+  file. A publish that fails verifies nothing and leaves the live tree untouched.
+- **Two generations.** The tree holds the files the current metadata references plus those the
+  previous metadata referenced, so a client that resolved metadata just before a swap can still
+  download everything it points at (the same idea as `rsync --delay-updates` on mirrors).
+  Anything older is dropped. `by-hash/`, `repodata/<sha256>-*` and the pool all work this way.
+- **No churn when nothing changed.** Metadata is reused (its signatures too) when the package
+  set is byte-identical, and the swap is skipped when the staged tree has the same files and
+  inodes as the live one, so an unchanged repository keeps its `InRelease`, `repomd.xml` and
+  mtimes.
+- **Only runtime packages.** Debug symbols (`*-debuginfo`, `*-debugsource`, `*-dbgsym`,
+  `*.ddeb`), source packages (`src/`, `.src.rpm`, `.dsc`, `Sources`) and the build-only
+  `rust-toolchain` / `volucer-packaging-scripts` are skipped. OBS metadata still lists them, as
+  on the openSUSE mirrors which strip debuginfo; the regenerated `Packages`/`primary.xml` list
+  only what is in the pool.
+- **What triggers it.** `/usr/local/sbin/volucer-repo-publish.py sync` (from `obs/mirror/`) runs
+  from `volucer-repo-sync.timer` every 15 minutes. It lists the published files through the
   authenticated OBS published API (`api.opensuse.org/published/home:sailantis/...`, the only
-  official per-project listing; it needs an OBS account credential in
-  `/etc/volucer-repo/obs-auth`, root-only) and downloads them from the openSUSE CDN
-  (`downloadcontent.opensuse.org`, same current files, full speed), falling back to the API.
-  The API is slow (about 10 s per listing), so all listings of a repository run in parallel.
-- **Layout:** `/var/srv/volucer-repo/<family>/<release>/`, served by nginx (`obs/mirror/
-  nginx-volucer-repo.conf`) under `repo.volucer.dev`; the old `repo.sailantis.dev` and
-  `apk.sailantis.dev` names redirect there.
-- **What is mirrored:** runtime packages only. Debug symbols (`*-debuginfo`, `*-debugsource`,
-  `*-dbgsym`, `*.ddeb`), source packages (`src/`, `.src.rpm`, `.dsc`, `Sources`), and the
-  build-only `rust-toolchain` / `volucer-packaging-scripts` packages are skipped, which keeps
-  the tree at about 2.1 GB. OBS metadata still lists the skipped files (as on the openSUSE
-  mirrors, which strip debuginfo); package managers only fetch files they actually need.
-- **Signing:** unchanged. RPM payloads and both metadata formats are signed by OBS with the
-  project key; the key files are mirrored as-is and verify against the new URL because the
-  signatures cover checksums, not locations.
-- **Rebuilt packages:** OBS rebuilds a package in place when its sources change and its
-  version/release stays the same, so a published RPM keeps its NEVRA name but changes its
-  bytes. Every local package file is therefore verified against the checksum the upstream
-  repository metadata publishes (`primary.xml.gz` for RPM, `Packages` for DEB), and
-  re-downloaded when it no longer matches; an existing file is never assumed current by name.
-- **Failure behaviour:** downloads go to a temp file, the checksum is checked, and only then
-  is the file renamed into place; per repository, package files are fetched before metadata,
-  and metadata is skipped entirely if any package file failed, so a client never sees metadata
-  ahead of the files it references. Files OBS no longer lists are removed. A failed repository
-  is logged and makes the unit fail; the previous mirror stays intact.
+  official per-project listing; credentials in `/etc/volucer-repo/obs-auth`, root-only), reads
+  the upstream checksums from the published metadata (`primary.xml.gz`, `Packages`; OBS uses
+  sha256 on some repositories and sha512 on the openSUSE ones), and downloads from the openSUSE
+  CDN (`downloadcontent.opensuse.org`), falling back to the API. The API is slow (about 10 s per
+  listing), so listings and downloads run in parallel.
+- **Alpine.** `.github/workflows/alpine.yml` rsyncs the APK repository into
+  `/var/srv/volucer-repo.incoming` and runs `volucer-repo-publish.py alpine 3.23 <arch>` over
+  SSH; the deploy key is restricted to that rrsync plus that one command. The two paths share
+  `/run/volucer-repo-publish.lock`, so a CI upload never races the timer.
+- **Signing key.** `/etc/volucer-repo/signing/` (root-only) holds the GNUPGHOME, a 32-byte
+  passphrase, the fingerprint, the exported public key and an rpmdb with our public key
+  imported. Key: RSA 4096, valid 3 years from creation, created 2026-12-28,
+  fingerprint `3A2BEE8B01DD1A61A3C372C3EE7A98E12F5AC17C`. Everything is root-only because the
+  publish runs as root from the systemd timer; nginx only reads the published tree.
+
+`volucer-repo-publish.py check` verifies the live tree (signatures, checksums, by-hash files,
+pool addresses) and exits non-zero on any mismatch; it is useful before and after a key
+rotation or a manual intervention.
+
+**On the host.** These files from `obs/mirror/` belong in `/usr/local/sbin/` (root, 0755) and
+`/etc/systemd/system/`:
+
+```text
+/usr/local/sbin/volucer-repo-publish.py    sync + alpine + check
+/usr/local/sbin/volucer-apk-deploy         forced command of the Alpine deploy key
+/usr/local/sbin/volucer-apk-publish        started as root through sudo by the above
+/usr/local/sbin/volucer-repo-sync.service  runs `volucer-repo-publish.py sync`
+/usr/local/sbin/volucer-repo-sync.timer    every 15 minutes
+/etc/nginx/sites-available/volucer-repo    nginx site (cache rules)
+```
+
+State and keys live outside the served tree: `/var/srv/volucer-repo.cache/` (root-only:
+`state.json` with the current generation, `repos.json` and `rpmsign.json` so unchanged
+metadata and RPM signatures are reused instead of regenerated), `/etc/volucer-repo/signing/`
+(signing key, passphrase, fingerprint, public key, rpmdb) and `/etc/volucer-repo/alpine-rsa.pub`
+(the abuild key the APKs are signed with). `/var/srv/volucer-repo.incoming` is the rrsync
+target; `/var/srv/volucer-repo.staging` exists only while a publish runs.
+
+The Alpine deploy key (`deploy@`) is restricted to
+`command="/usr/local/sbin/volucer-apk-deploy"`, which accepts two things only: `rsync
+--server ...` (handed to `rrsync -wo /var/srv/volucer-repo.incoming`) and `publish-alpine
+<release> <arch>` (handed to `volucer-apk-publish` as root through
+`/etc/sudoers.d/volucer-apk`). Both arguments are validated by pattern before anything runs.
+
+**Switching keys.** The first publish with our key replaced the OBS key files, so a client that
+still trusts the OBS project key has to import ours once
+(`/etc/apt/keyrings/volucer.asc`, `RPM-GPG-KEY-volucer`) before its next `apt update` / `dnf
+makecache` / `zypper refresh`. Nothing is published to anyone else's key from here on.
 
 Mirroring from `download.opensuse.org` is not official practice for a `home:` project: the
 openSUSE rsync module (`rsync.opensuse.org/buildservice-repos`) does not carry `home:sailantis`,
@@ -437,6 +509,15 @@ obs/
     php-<ext>/                      11 PECL extension packages (redis, apcu, igbinary, msgpack,
                                     mongodb, imagick, xdebug, uuid, yaml, memcached, swoole)
     volucer-php-plugin/             plugin package per PHP branch and threading flavour
+  mirror/
+    volucer-repo-publish.py         content-addressed, signed, atomically swapped mirror
+                                    publisher (sync | alpine | check)
+    volucer-apk-deploy              forced command of the Alpine deploy key
+    volucer-apk-publish             root wrapper the deploy key reaches through sudo
+    volucer-repo-sync.service       systemd unit running `volucer-repo-publish.py sync`
+    volucer-repo-sync.timer         every 15 minutes
+    nginx-volucer-repo.conf         the repo.volucer.dev site and its cache rules
+    index.html                      landing page served at /
 alpine/
   php85-zts/                        the ZTS PHP 8.5 stack (APKBUILD, patches, fpm init/logrotate)
   volucer/                          volucer and volucer-openrc
@@ -451,5 +532,5 @@ alpine/
 ```
 
 The mirror layout is `<family>/<release>/`, e.g. `ubuntu/24.04/`, `opensuse/leap/16.1/`,
-`sles/16.0/`, `el/9/`, `alpine/3.23/`; `REPO_MAP` in `obs/mirror/sync-volucer-repo.py` does
+`sles/16.0/`, `el/9/`, `alpine/3.23/`; `REPO_MAP` in `obs/mirror/volucer-repo-publish.py` does
 the mapping from OBS repository names.
