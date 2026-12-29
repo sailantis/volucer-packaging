@@ -1,7 +1,7 @@
 Format: 3.0 (quilt)
 Source: php8.5
 Architecture: any
-Version: 8.5.14-1
+Version: 8.5.14-2
 Maintainer: Sailantis <noreply@sailantis.dev>
 Build-Depends: debhelper (>= 10~),
                dh-apache2,

@@ -1,3 +1,9 @@
+php-common (2:109+volucer1-1) unstable; urgency=medium
+
+  * php-common from Ondrej Sury's php-defaults (109), rebuilt by Sailantis.
+
+ -- Sailantis <noreply@sailantis.dev>  Tue, 29 Dec 2026 00:00:00 +0000
+
 php-common (2:108+volucer1-1) unstable; urgency=medium
 
   * php-common from Ondrej Sury's php-defaults (108), rebuilt by Sailantis

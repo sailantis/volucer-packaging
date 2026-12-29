@@ -83,7 +83,7 @@
 
 Name:           php%{php_fullver}
 Version:        %{php_version}
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        PHP %{php_version}%{?php_zts: (ZTS)} complete stack in the Ondrej Sury layout
 
 License:        PHP-3.01 and Zend-2.0 and BSD-3-Clause and MIT
@@ -1426,6 +1426,9 @@ getent passwd %{php_fpm_user} >/dev/null || \
 %systemd_postun_with_restart php%{php_fullver}-fpm.service
 
 %changelog
+* Tue Dec 29 2026 Sailantis <noreply@sailantis.dev> - 4
+- PHP 7.4: update Sury packaging to 7.4.33-44+debsuryorg24.04.1+1
+
 * Thu Dec 24 2026 Sailantis <noreply@sailantis.dev> - 3
 - php*-devel: install sapi/embed/php_embed.h so the embed SDK header set is complete
 - Release bump so the rebuilt packages replace the existing ones

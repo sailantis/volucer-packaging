@@ -3,7 +3,7 @@
        php-maintscript-helper, sessionclean, ...). The tarballs for the five suites differ only in
        their top-level directory name, so the Debian 13 one serves every repository. -->
   <service name="download_url">
-    <param name="url">https://packages.sury.org/php/pool/main/p/php-defaults/php-defaults_108+debsuryorg13.1+1.tar.xz</param>
-    <param name="filename">php-defaults-108+debsuryorg13.1+1.tar.xz</param>
+    <param name="url">https://packages.sury.org/php/pool/main/p/php-defaults/php-defaults_109+debsuryorg13.1+1.tar.xz</param>
+    <param name="filename">php-defaults-109+debsuryorg13.1+1.tar.xz</param>
   </service>
 </services>
