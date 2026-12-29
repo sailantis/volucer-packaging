@@ -38,8 +38,8 @@ PHP 7.4 is an extra, NTS-only branch for users hosting older projects. It exists
 repositories only: PHP 7.4 reached end of life before 8.5, so Ubuntu/Debian users get 7.4 from
 Ondřej's PPA and from the distribution. The RPM `7.4-nts` flavor is built from the plain
 `php-7.4.33.tar.xz` plus Ondřej's `php7.4` `debian/` directory (the only place 7.4 still gets
-maintenance patches), with his packaging-specific patches left out — see `SKIP74` in
-`gen_body.py`. It is independent of Volucer and has no `volucer-php-plugin` or PECL companion. No
+maintenance patches), with his packaging-specific patches left out — see the inline skip list in
+`body.inc`'s `%prep`. It is independent of Volucer and has no `volucer-php-plugin` or PECL companion. No
 `.dsc` exists for it, so OBS reports `7.4-nts` as excluded on the Ubuntu/Debian repositories.
 
 `php-imagick` is excluded on `EL_9` aarch64 for now (`ARCH_EXCLUSIONS` in `gen-pecl.py`, which
@@ -293,6 +293,23 @@ Prerequisites (one-time): a GitHub App with `Contents: Read and write`, installe
 `volucer-php-plugin`. `OBS_TOKEN` must be allowed to commit source files to the `home:sailantis`
 packages, not only to trigger rebuilds.
 
+### PHP release watch
+
+Nothing notifies us when PHP or Ondřej Surý releases a new version, so
+`.github/workflows/php-watch.yml` polls both once a day with `scripts/check-php.py`. It compares
+the pins in `obs/packages/php/_service` and `obs/packages/php-common/_service` with the latest
+releases from php.net's release API (`/releases/index.php?json&version=<branch>`) and Sury's
+binary `Packages.xz` indexes for the five suites (jammy, noble, resolute, bookworm, trixie),
+checks the Alpine `php85-zts` pkgver and that the spec/.dsc pins agree with `_service`, and
+diffs the `debian/patches/series` of newly published Sury tarballs against the committed
+snapshot `obs/packages/php/sury-patch-series.json` (Sury deletes superseded tarballs from the
+pool, so the snapshot is the only baseline for what changed). Any difference opens or updates a
+single "PHP packaging drift" issue, which closes itself once the pins catch up. The watch is
+report-only: a PHP bump needs a human look at the patch series (7.4's RPM spec applies Sury's
+whole series; 8.3 copies individual fixes — see OBS build mechanics) and a new minor branch
+needs a flavor, `php_api` and plugin work. After reviewing a patch-series change, update
+`sury-patch-series.json` to the new version and series list.
+
 ### Smoke test
 
 `.github/workflows/smoke-test.yml` derives its job matrix from `targets.yml` with
@@ -530,6 +547,8 @@ scripts/
                                     release tag (OBS recipes, changelogs, Alpine APKBUILD)
   smoke-matrix.py                   derive the smoke-test job matrix (repos, images, arches)
                                     from targets.yml
+  check-php.py                      compare PHP pins with php.net and packages.sury.org, diff
+                                    Sury patch series (run by php-watch.yml)
   test-repo.sh                      install a repository's packages in a container and serve
                                     PHP through both plugin flavours
 obs/
@@ -565,6 +584,8 @@ alpine/
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
   upstream-release.yml              packages a new volucer / volucer-php-plugin release:
                                     bumps pins, uploads to OBS, pushes the commit
+  php-watch.yml                     daily PHP pin / Sury patch-series drift check, opens or
+                                    updates a "PHP packaging drift" issue
   smoke-test.yml                    derives its matrix from targets.yml, installs each
                                     repository's packages in a container and serves PHP
                                     through both plugin flavours

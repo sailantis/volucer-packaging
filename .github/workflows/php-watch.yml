@@ -1,0 +1,57 @@
+name: PHP release watch
+
+# Polls php.net and packages.sury.org for the PHP stack pins (scripts/check-php.py) once a day
+# and opens or updates a single "PHP packaging drift" issue when something moved:
+#   - a new upstream PHP release for a tracked branch (8.5, 8.3, 7.4),
+#   - a new Sury packaging revision per suite (including php-defaults for php-common),
+#   - a changed Sury debian/patches/series (diffed against obs/packages/php/sury-patch-series.json;
+#     the 7.4 RPM build applies the whole series, 8.3 copies individual fixes),
+#   - an inconsistent pin inside the repository (spec/.dsc vs _service).
+# Report-only: the bump needs a human look at the patch series, and a new minor branch needs a
+# flavor, php_api and plugin work. The issue closes itself once everything is in sync again.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check PHP pins against php.net and packages.sury.org
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          python3 scripts/check-php.py --report php-drift.md --github-output "$GITHUB_OUTPUT"
+          cat php-drift.md
+
+      - name: Update the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFT: ${{ steps.check.outputs.drift }}
+        run: |
+          set -eu
+          title="PHP packaging drift"
+          existing=$(gh issue list --state open --limit 100 --json number,title \
+            --jq '.[] | select(.title == "PHP packaging drift") | .number' | head -n 1)
+          if [ "$DRIFT" = "true" ]; then
+            if [ -n "$existing" ]; then
+              gh issue edit "$existing" --body-file php-drift.md
+              echo "updated issue #${existing}"
+            else
+              gh issue create --title "$title" --body-file php-drift.md
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "All PHP pins match php.net and packages.sury.org again."
+          else
+            echo "no drift, no open issue"
+          fi
