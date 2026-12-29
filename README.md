@@ -271,14 +271,21 @@ shows up there.
 
 ### Smoke test
 
-`.github/workflows/smoke-test.yml` runs `scripts/test-repo.sh` for every repository in
-`targets.yml`, on both architectures (the arm64 entries run on `ubuntu-24.04-arm`, so the
-container is native). The script installs `volucer`, both plugin flavours and every PHP 8.5
-extension package from `repo.volucer.dev`, then serves a request through each plugin and
-asserts the response: `PHP_ZTS` reports the flavour's threading model and every extension is
-loaded. The two flavours are found through the `threading` field of the installed
-`plugin.toml`, not from an assumed directory name, because the plugin directory is `php-8.5`
-on the RPM NTS package and `php-8.5-nts` on Ubuntu/Debian and Alpine.
+`.github/workflows/smoke-test.yml` derives its job matrix from `targets.yml` with
+`scripts/smoke-matrix.py`: every release of every target, on each architecture the target
+builds for, with the container image named by the target's `smoke_image`. The `matrix` job
+emits the list and the `smoke` job runs `scripts/test-repo.sh` in that container (the arm64
+entries run on `ubuntu-24.04-arm`, so the container is native). The script installs `volucer`,
+both plugin flavours and every PHP 8.5 extension package from `repo.volucer.dev`, then serves
+a request through each plugin and asserts the response: `PHP_ZTS` reports the flavour's
+threading model and every extension is loaded. The two flavours are found through the
+`threading` field of the installed `plugin.toml`, not from an assumed directory name, because
+the plugin directory is `php-8.5` on the RPM NTS package and `php-8.5-nts` on Ubuntu/Debian
+and Alpine.
+
+Adding or dropping a distribution or release is therefore a change to `targets.yml` alone:
+`releases:` drives the matrix, together with `smoke_repo`/`smoke_image` (templates expanded
+with `{release}`, or per-release mappings such as openSUSE's).
 
 The workflow runs on a tag and on `workflow_dispatch`; it is not triggered by every push
 because it installs from the mirror, which syncs 15 minutes after OBS publishes. Run it by
@@ -495,6 +502,8 @@ scripts/
   package-plugin.sh                 build module/host and assemble a plugin package
   make-vendor-tarball.sh            vendor a Rust workspace into vendor.tar.gz for OBS
   gen-pecl.py                       regenerate the 11 PECL OBS packages from one table
+  smoke-matrix.py                   derive the smoke-test job matrix (repos, images, arches)
+                                    from targets.yml
   test-repo.sh                      install a repository's packages in a container and serve
                                     PHP through both plugin flavours
 obs/
@@ -528,8 +537,9 @@ alpine/
 .github/workflows/
   alpine.yml                        builds Alpine APKs for x86_64 and aarch64
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
-  smoke-test.yml                    installs each repository's packages in a container and
-                                    serves PHP through both plugin flavours
+  smoke-test.yml                    derives its matrix from targets.yml, installs each
+                                    repository's packages in a container and serves PHP
+                                    through both plugin flavours
 ```
 
 The mirror layout is `<family>/<release>/`, e.g. `ubuntu/24.04/`, `opensuse/leap/16.1/`,

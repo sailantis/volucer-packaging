@@ -7,6 +7,12 @@
 # NTS is the distribution's own PHP where it ships the required branch, packages.sury.org/php where it
 # does not (Ubuntu/Debian), and our own Ondrej-layout NTS packages built in this project everywhere
 # else (Fedora, openSUSE, EL). ZTS is always our own php*-zts stack built in the same project.
+#
+# `smoke_repo` and `smoke_image` describe how the published repository is tested
+# (scripts/smoke-matrix.py derives .github/workflows/smoke-test.yml's job matrix from them):
+# the repository path below repo.volucer.dev and the container image whose package manager
+# matches the family. Both are templates expanded with {family} and {release}, or per-release
+# mappings for families whose names do not follow a template.
 
 repo:
   # Public mirror (https://repo.volucer.dev/<family>/<release>/), synced from the OBS published API.
@@ -68,24 +74,40 @@ targets:
     obs_repository_prefix: "xUbuntu_"
     nts_source: ondrej
     zts_source: own
+    smoke_repo: "ubuntu/{release}"
+    smoke_image: "ubuntu:{release}"
 
   - family: debian
     releases: ["12", "13"]
     obs_repository_prefix: "Debian_"
     nts_source: ondrej
     zts_source: own
+    smoke_repo: "debian/{release}"
+    smoke_image: "debian:{release}"
 
   - family: fedora
     releases: ["43", "44"]
     obs_repository_prefix: "Fedora_"
     nts_source: distro_or_own
     zts_source: own
+    smoke_repo: "fedora/{release}"
+    smoke_image: "fedora:{release}"
 
   - family: opensuse
     releases: ["Leap_16.0", "Leap_16.1", "Tumbleweed"]
     obs_repository_prefix: ""
     nts_source: distro_or_own
     zts_source: own
+    # The release names do not map to one repo/image template: Leap_16.0 is published as
+    # opensuse/leap/16.0 (image opensuse/leap:16.0), Tumbleweed as opensuse/tumbleweed.
+    smoke_repo:
+      Leap_16.0: opensuse/leap/16.0
+      Leap_16.1: opensuse/leap/16.1
+      Tumbleweed: opensuse/tumbleweed
+    smoke_image:
+      Leap_16.0: opensuse/leap:16.0
+      Leap_16.1: opensuse/leap:16.1
+      Tumbleweed: opensuse/tumbleweed
 
   # SLES 16.0/16.1 are built from the same SLFO base distribution as openSUSE Leap 16.0/16.1
   # (SUSE:SLFO:1.2 for 16.0, SUSE:SLFO:1.3 for 16.1), so the packages are compiled against the
@@ -96,12 +118,17 @@ targets:
     obs_repository_prefix: "SLE_"
     nts_source: distro_or_own
     zts_source: own
+    # Tested in the SLES BCI (SLFO base) container, which has zypper.
+    smoke_repo: "sles/{release}"
+    smoke_image: "registry.suse.com/bci/bci-base:{release}"
 
   - family: el
     releases: ["9"]
     obs_repository_prefix: "EL_"
     nts_source: own
     zts_source: own
+    smoke_repo: "el/{release}"
+    smoke_image: "almalinux:{release}"
 
   - family: alpine
     releases: ["3.23"]
@@ -113,3 +140,5 @@ targets:
     nts_source: distro
     zts_source: own
     architectures: [x86_64, aarch64]
+    smoke_repo: "alpine/{release}"
+    smoke_image: "alpine:{release}"

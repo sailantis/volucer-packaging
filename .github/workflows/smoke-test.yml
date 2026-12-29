@@ -4,9 +4,11 @@ name: Smoke test
 # repositories of every target distribution, then serves a request through each flavour and
 # asserts that the expected extensions are loaded.
 #
-# Every repository in targets.yml is exercised on both architectures. The runner's own
-# architecture matches the matrix entry (ubuntu-latest for amd64, ubuntu-24.04-arm for
-# arm64), so the container runs natively and no emulation is involved.
+# The job matrix is derived from targets.yml by scripts/smoke-matrix.py (in the `matrix` job),
+# so a target release and its containers are defined in targets.yml and nowhere else. Every
+# repository in targets.yml is exercised on every architecture its target builds for. The
+# runner's own architecture matches the matrix entry (ubuntu-latest for amd64, ubuntu-24.04-arm
+# for arm64), so the container runs natively and no emulation is involved.
 
 on:
   workflow_dispatch:
@@ -17,71 +19,35 @@ permissions:
   contents: read
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.gen.outputs.include }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate matrix from targets.yml
+        id: gen
+        run: |
+          set -eux
+          python3 -c 'import yaml' 2>/dev/null \
+            || python3 -m pip install --quiet --user --break-system-packages pyyaml
+          python3 scripts/smoke-matrix.py >> "$GITHUB_OUTPUT"
+
   smoke:
     name: ${{ matrix.repo }} (${{ matrix.arch }})
+    needs: matrix
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Debian/Ubuntu: our plugin packages against Ubuntu/Debian php8.5.
-          - { repo: ubuntu/22.04, image: ubuntu:22.04, arch: amd64, runner: ubuntu-latest }
-          - { repo: ubuntu/24.04, image: ubuntu:24.04, arch: amd64, runner: ubuntu-latest }
-          - { repo: ubuntu/26.04, image: ubuntu:26.04, arch: amd64, runner: ubuntu-latest }
-          - { repo: debian/12, image: debian:12, arch: amd64, runner: ubuntu-latest }
-          - { repo: debian/13, image: debian:13, arch: amd64, runner: ubuntu-latest }
-          - { repo: ubuntu/22.04, image: ubuntu:22.04, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: ubuntu/24.04, image: ubuntu:24.04, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: ubuntu/26.04, image: ubuntu:26.04, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: debian/12, image: debian:12, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: debian/13, image: debian:13, arch: arm64, runner: ubuntu-24.04-arm }
-          # RPM families: our own complete PHP stack.
-          - { repo: fedora/43, image: fedora:43, arch: amd64, runner: ubuntu-latest }
-          - { repo: fedora/44, image: fedora:44, arch: amd64, runner: ubuntu-latest }
-          - { repo: opensuse/tumbleweed, image: opensuse/tumbleweed, arch: amd64, runner: ubuntu-latest }
-          - { repo: opensuse/leap/16.0, image: opensuse/leap:16.0, arch: amd64, runner: ubuntu-latest }
-          - { repo: opensuse/leap/16.1, image: opensuse/leap:16.1, arch: amd64, runner: ubuntu-latest }
-          - { repo: el/9, image: almalinux:9, arch: amd64, runner: ubuntu-latest }
-          - { repo: fedora/43, image: fedora:43, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: fedora/44, image: fedora:44, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: opensuse/tumbleweed, image: opensuse/tumbleweed, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: opensuse/leap/16.0, image: opensuse/leap:16.0, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: opensuse/leap/16.1, image: opensuse/leap:16.1, arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: el/9, image: almalinux:9, arch: arm64, runner: ubuntu-24.04-arm }
-          # Alpine: built and published by CI (alpine.yml), not OBS.
-          - { repo: alpine/3.23, image: alpine:3.23, arch: amd64, runner: ubuntu-latest }
-          - { repo: alpine/3.23, image: alpine:3.23, arch: arm64, runner: ubuntu-24.04-arm }
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install and serve PHP through both plugins
         env:
           REPO: ${{ matrix.repo }}
-        run: |
-          set -eux
-          docker run --rm --platform "linux/${{ matrix.arch }}" \
-            -v "$PWD/scripts:/scripts:ro" \
-            "${{ matrix.image }}" sh /scripts/test-repo.sh "$REPO"
-
-  # SLES 16 is tested on the SUSE base container image (SLFO, the same base the SLE
-  # repositories build against). It has zypper, so the same script drives it.
-  sles:
-    name: sles/${{ matrix.repo }} (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { repo: '16.0', image: 'registry.suse.com/bci/bci-base:16.0', arch: amd64, runner: ubuntu-latest }
-          - { repo: '16.1', image: 'registry.suse.com/bci/bci-base:16.1', arch: amd64, runner: ubuntu-latest }
-          - { repo: '16.0', image: 'registry.suse.com/bci/bci-base:16.0', arch: arm64, runner: ubuntu-24.04-arm }
-          - { repo: '16.1', image: 'registry.suse.com/bci/bci-base:16.1', arch: arm64, runner: ubuntu-24.04-arm }
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install and serve PHP through both plugins
-        env:
-          REPO: sles/${{ matrix.repo }}
         run: |
           set -eux
           docker run --rm --platform "linux/${{ matrix.arch }}" \
