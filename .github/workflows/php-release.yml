@@ -70,15 +70,26 @@ jobs:
         if: steps.bump.outputs.changed == 'true'
         env:
           OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+          OBS_USER: ${{ secrets.OBS_USER }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
         run: |
           set -eu
-          [ -n "${OBS_TOKEN:-}" ] || { echo "::error::OBS_TOKEN secret is not configured" >&2; exit 1; }
+          # /source accepts Basic auth (osc credentials); OBS API tokens only carry the
+          # trigger API. Prefer OBS_USER/OBS_PASSWORD, fall back to a token.
+          if [ -n "${OBS_USER:-}" ] && [ -n "${OBS_PASSWORD:-}" ]; then
+            auth=(-u "${OBS_USER}:${OBS_PASSWORD}")
+          elif [ -n "${OBS_TOKEN:-}" ]; then
+            auth=(-H "Authorization: Token ${OBS_TOKEN}")
+          else
+            echo "::error::set OBS_USER and OBS_PASSWORD (OBS source commits need Basic auth)" >&2
+            exit 1
+          fi
           upload() {
             pkg=$1
             file=$2
             name=$(basename "$file")
             code=$(curl -sS -o "$RUNNER_TEMP/obs-response" -w '%{http_code}' -X PUT \
-              -H "Authorization: Token ${OBS_TOKEN}" \
+              "${auth[@]}" \
               --data-binary "@${file}" \
               "${OBS_API}/source/${OBS_PROJECT}/${pkg}/${name}")
             case "$code" in

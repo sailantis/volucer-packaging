@@ -281,17 +281,18 @@ or package a missed release.
 pin for that package (OBS `_service`, spec/`body.inc`, the debian `.dsc` files and changelogs, and
 the Alpine `APKBUILD` including `sha512sums`), generates `vendor.tar.gz` for the tag with
 `scripts/make-vendor-tarball.sh`, uploads the changed recipe files and `vendor.tar.gz` to the OBS
-package with `OBS_TOKEN` (the changed `_service` makes OBS re-run `tar_scm` for the new tag), and
-commits and pushes the bump to `main` with the App token. An App push, unlike a `GITHUB_TOKEN`
-push, triggers the other workflows: `trigger-obs.yml` requests the OBS rebuilds and `alpine.yml`
-builds the new Alpine repository. The bump is idempotent (a repeated dispatch for the same tag
-does nothing) and refuses to downgrade.
+package with OBS credentials (the changed `_service` makes OBS re-run `tar_scm` for the new
+tag), and commits and pushes the bump to `main` with the App token. An App push, unlike a
+`GITHUB_TOKEN` push, triggers the other workflows: `trigger-obs.yml` requests the OBS rebuilds
+and `alpine.yml` builds the new Alpine repository. The bump is idempotent (a repeated dispatch
+for the same tag does nothing) and refuses to downgrade.
 
 Prerequisites (one-time): a GitHub App with `Contents: Read and write`, installed on
 `sailantis/volucer-packaging`; its Client ID and private key are stored as the secrets
 `PACKAGING_CLIENT_ID` / `PACKAGING_APP_KEY` in this repository and in `volucer` and
-`volucer-php-plugin`. `OBS_TOKEN` must be allowed to commit source files to the `home:sailantis`
-packages, not only to trigger rebuilds.
+`volucer-php-plugin`. Source commits use Basic auth from the `OBS_USER` / `OBS_PASSWORD`
+secrets (OBS API tokens, `OBS_TOKEN`, only cover the trigger API); `OBS_TOKEN` stays for
+`trigger-obs.yml`.
 
 ### PHP release watch
 
@@ -312,7 +313,8 @@ pool, so the snapshot is the only baseline for what changed).
   `php-common`, and an 8.5 point release Sury has packaged for all five suites with an
   unchanged patch series. `php-watch.yml` then dispatches `.github/workflows/php-release.yml`,
   which runs `scripts/bump-php.py` to rewrite the pins (and advance `sury-patch-series.json`),
-  uploads the changed `obs/packages/php*` files to OBS with `OBS_TOKEN`, and pushes the commit
+  uploads the changed `obs/packages/php*` files to OBS with the `OBS_USER` / `OBS_PASSWORD`
+  credentials, and pushes the commit
   with the App token so `trigger-obs.yml` (and `alpine.yml` when the Alpine ZTS pin moved)
   rebuilds.
 - **Needs review**: an 8.3 upstream release (the RPM build copies Sury's non-upstream fixes as
