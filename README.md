@@ -269,6 +269,30 @@ reminder instead of rebuilding all eleven. A `workflow_dispatch` run triggers ev
 OBS web UI (or `osc results`) is the monitoring surface: an `unresolvable` or `failed` package
 shows up there.
 
+### Upstream releases
+
+A `v*` tag in `volucer` or `volucer-php-plugin` starts packaging by itself: the last job of that
+repository's release workflow (`packaging`, after every publish job succeeded) mints a GitHub App
+installation token and dispatches `.github/workflows/upstream-release.yml` here with the tag and
+repository. The workflow can also be run by hand (`workflow_dispatch` with repo and tag) to retry
+or package a missed release.
+
+`upstream-release.yml` runs `scripts/bump-release.py <repo> <tag>`, which rewrites every version
+pin for that package (OBS `_service`, spec/`body.inc`, the debian `.dsc` files and changelogs, and
+the Alpine `APKBUILD` including `sha512sums`), generates `vendor.tar.gz` for the tag with
+`scripts/make-vendor-tarball.sh`, uploads the changed recipe files and `vendor.tar.gz` to the OBS
+package with `OBS_TOKEN` (the changed `_service` makes OBS re-run `tar_scm` for the new tag), and
+commits and pushes the bump to `main` with the App token. An App push, unlike a `GITHUB_TOKEN`
+push, triggers the other workflows: `trigger-obs.yml` requests the OBS rebuilds and `alpine.yml`
+builds the new Alpine repository. The bump is idempotent (a repeated dispatch for the same tag
+does nothing) and refuses to downgrade.
+
+Prerequisites (one-time): a GitHub App with `Contents: Read and write`, installed on
+`sailantis/volucer-packaging`; its Client ID and private key are stored as the secrets
+`PACKAGING_CLIENT_ID` / `PACKAGING_APP_KEY` in this repository and in `volucer` and
+`volucer-php-plugin`. `OBS_TOKEN` must be allowed to commit source files to the `home:sailantis`
+packages, not only to trigger rebuilds.
+
 ### Smoke test
 
 `.github/workflows/smoke-test.yml` derives its job matrix from `targets.yml` with
@@ -502,6 +526,8 @@ scripts/
   package-plugin.sh                 build module/host and assemble a plugin package
   make-vendor-tarball.sh            vendor a Rust workspace into vendor.tar.gz for OBS
   gen-pecl.py                       regenerate the 11 PECL OBS packages from one table
+  bump-release.py                   bump every version pin of volucer / volucer-php-plugin to a
+                                    release tag (OBS recipes, changelogs, Alpine APKBUILD)
   smoke-matrix.py                   derive the smoke-test job matrix (repos, images, arches)
                                     from targets.yml
   test-repo.sh                      install a repository's packages in a container and serve
@@ -537,6 +563,8 @@ alpine/
 .github/workflows/
   alpine.yml                        builds Alpine APKs for x86_64 and aarch64
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
+  upstream-release.yml              packages a new volucer / volucer-php-plugin release:
+                                    bumps pins, uploads to OBS, pushes the commit
   smoke-test.yml                    derives its matrix from targets.yml, installs each
                                     repository's packages in a container and serves PHP
                                     through both plugin flavours

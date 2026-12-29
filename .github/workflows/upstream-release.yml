@@ -1,0 +1,132 @@
+name: Upstream release
+
+# Packages a new volucer or volucer-php-plugin release. Dispatched by the upstream release
+# workflow's final job once every publish job succeeded (repository_dispatch, event type
+# `upstream-release`, payload {repo, tag}); can also be run by hand with workflow_dispatch.
+#
+# What it does, in order:
+#   1. scripts/bump-release.py updates every version pin (OBS _service, spec/body.inc, debian
+#      .dsc, changelogs, Alpine APKBUILD + sha512sums).
+#   2. scripts/make-vendor-tarball.sh generates vendor.tar.gz for the new tag (it is not
+#      committed to git; it lives in the OBS package beside the spec).
+#   3. The changed recipe files and vendor.tar.gz are uploaded to the OBS package with the
+#      OBS_TOKEN API token. Uploading the changed _service makes OBS re-run tar_scm and fetch
+#      the new tag.
+#   4. The bump is committed and pushed to main with a GitHub App installation token. App
+#      pushes (unlike GITHUB_TOKEN pushes) trigger the other workflows, so trigger-obs.yml
+#      requests the OBS rebuilds and alpine.yml builds the new APK repository.
+#
+# The GitHub App needs Contents: Read and write and must be installed on this repository. Its
+# credentials live in PACKAGING_CLIENT_ID / PACKAGING_APP_KEY (secrets) here and in the two
+# upstream repos (the release workflows there use them to dispatch).
+
+on:
+  repository_dispatch:
+    types: [upstream-release]
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Upstream repository
+        type: choice
+        options: [volucer, volucer-php-plugin]
+        required: true
+      tag:
+        description: Release tag (e.g. v0.10.0-rc.8)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ github.event.client_payload.repo || inputs.repo }} ${{ github.event.client_payload.tag || inputs.tag }}
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM: ${{ github.event.client_payload.repo || inputs.repo }}
+      TAG: ${{ github.event.client_payload.tag || inputs.tag }}
+      OBS_PROJECT: home:sailantis
+      OBS_API: https://api.opensuse.org
+    steps:
+      - name: Validate payload
+        run: |
+          set -eu
+          case "$UPSTREAM" in
+            volucer|volucer-php-plugin) ;;
+            *) echo "::error::unknown upstream repository '${UPSTREAM}'" >&2; exit 1 ;;
+          esac
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "::error::'${TAG}' is not a release tag (expected v<version>)" >&2; exit 1 ;;
+          esac
+
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ secrets.PACKAGING_CLIENT_ID }}
+          private-key: ${{ secrets.PACKAGING_APP_KEY }}
+          owner: sailantis
+          repositories: volucer-packaging
+
+      # The App token is what makes the push in the last step trigger trigger-obs.yml and
+      # alpine.yml; a GITHUB_TOKEN push would not.
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Bump version pins
+        id: bump
+        run: python3 scripts/bump-release.py "$UPSTREAM" "$TAG" --github-output "$GITHUB_OUTPUT"
+
+      - name: Generate vendor tarball
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          set -eux
+          command -v cargo
+          bash scripts/make-vendor-tarball.sh \
+            "https://github.com/sailantis/${UPSTREAM}.git" "$TAG" "$RUNNER_TEMP/vendor.tar.gz"
+          ls -l "$RUNNER_TEMP/vendor.tar.gz"
+
+      # Files are uploaded one by one so the API token needs no osc checkout; _service goes
+      # last, because committing a changed _service is what makes OBS re-run the source
+      # service (tar_scm) and pull the new tag.
+      - name: Upload recipes and vendor tarball to OBS
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+        run: |
+          set -eu
+          [ -n "${OBS_TOKEN:-}" ] || { echo "::error::OBS_TOKEN secret is not configured" >&2; exit 1; }
+          upload() {
+            file=$1
+            name=$2
+            code=$(curl -sS -o "$RUNNER_TEMP/obs-response" -w '%{http_code}' -X PUT \
+              -H "Authorization: Token ${OBS_TOKEN}" \
+              --data-binary "@${file}" \
+              "${OBS_API}/source/${OBS_PROJECT}/${UPSTREAM}/${name}")
+            case "$code" in
+              2*) echo "uploaded ${UPSTREAM}/${name} (HTTP ${code})" ;;
+              *)
+                echo "::error::upload of ${UPSTREAM}/${name} failed (HTTP ${code}):" >&2
+                cat "$RUNNER_TEMP/obs-response" >&2
+                exit 1
+                ;;
+            esac
+          }
+          for f in $(git diff --name-only -- "obs/packages/${UPSTREAM}" | sort); do
+            [ "$(basename "$f")" = "_service" ] && continue
+            upload "$f" "$(basename "$f")"
+          done
+          upload "$RUNNER_TEMP/vendor.tar.gz" vendor.tar.gz
+          if ! git diff --quiet -- "obs/packages/${UPSTREAM}/_service"; then
+            upload "obs/packages/${UPSTREAM}/_service" _service
+          fi
+
+      - name: Commit and push the bump
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          set -eux
+          git config user.name "sailantis-packaging"
+          git config user.email "noreply@sailantis.dev"
+          git add "obs/packages/${UPSTREAM}" "alpine/${UPSTREAM}"
+          git commit -m "${UPSTREAM}: release ${TAG}"
+          git push origin HEAD:main
