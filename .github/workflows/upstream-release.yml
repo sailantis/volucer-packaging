@@ -110,18 +110,22 @@ jobs:
           upload() {
             file=$1
             name=$2
-            code=$(curl -sS -o "$RUNNER_TEMP/obs-response" -w '%{http_code}' -X PUT \
-              "${auth[@]}" \
-              --data-binary "@${file}" \
-              "${OBS_API}/source/${OBS_PROJECT}/${UPSTREAM}/${name}")
-            case "$code" in
-              2*) echo "uploaded ${UPSTREAM}/${name} (HTTP ${code})" ;;
-              *)
+            attempt=1
+            while :; do
+              code=$(curl -sS -D "$RUNNER_TEMP/obs-headers" -o "$RUNNER_TEMP/obs-response" \
+                -w '%{http_code}' -X PUT "${auth[@]}" --data-binary "@${file}" \
+                "${OBS_API}/source/${OBS_PROJECT}/${UPSTREAM}/${name}")
+              case "$code" in 2*) break ;; esac
+              if [ "$attempt" -ge 3 ]; then
                 echo "::error::upload of ${UPSTREAM}/${name} failed (HTTP ${code}):" >&2
-                cat "$RUNNER_TEMP/obs-response" >&2
+                cat "$RUNNER_TEMP/obs-headers" "$RUNNER_TEMP/obs-response" >&2
                 exit 1
-                ;;
-            esac
+              fi
+              echo "upload of ${UPSTREAM}/${name} got HTTP ${code}, retrying in 10s" >&2
+              attempt=$((attempt + 1))
+              sleep 10
+            done
+            echo "uploaded ${UPSTREAM}/${name} (HTTP ${code})"
           }
           for f in $(git diff --name-only -- "obs/packages/${UPSTREAM}" | sort); do
             [ "$(basename "$f")" = "_service" ] && continue
