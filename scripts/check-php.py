@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the PHP pins in this repository against php.net and Ondrej Sury's repository.
 
-Usage: check-php.py [--root DIR] [--report PATH] [--github-output PATH]
+Usage: check-php.py [--root DIR] [--report PATH] [--plan PATH] [--github-output PATH]
 
 Compares, per tracked PHP branch:
   - the pinned upstream tarball version (obs/packages/php/_service) with the latest release in
@@ -14,171 +14,33 @@ Compares, per tracked PHP branch:
 
 Sury removes superseded source tarballs from the pool, so patch-series drift is measured
 against the committed snapshot obs/packages/php/sury-patch-series.json: a newly published
-tarball's debian/patches/series is diffed against it (new fixes the RPM build may need for
-8.3, or new patches the 7.4 RPM build will apply).
+tarball's debian/patches/series is diffed against it.
 
-Writes a Markdown report to --report (default stdout), `drift=true|false` to --github-output,
-and exits 0 whenever the checks completed (drift is a report, not an error). Network or parse
-failures exit 1.
+Every change is classified as either mechanical ("auto": e.g. a Sury packaging revision with
+an unchanged patch series, a php-defaults bump, a 7.4 Sury revision, or an 8.5 point release
+Sury has packaged for all suites) or as needing review (8.3 upstream release because the RPM
+build copies Sury's patches, a changed patch series for 8.3/8.5, a new minor branch, ...).
+The classification is written to --plan as JSON (read by scripts/bump-php.py); --report is
+the Markdown report; --github-output gets `drift=true|false` and `auto=true|false`.
+Exits 0 whenever the checks completed; network or parse failures exit 1.
 """
 import argparse
 import datetime
-import io
 import json
-import lzma
 import os
 import re
 import sys
-import tarfile
-import urllib.error
 import urllib.request
 from pathlib import Path
 
-PHPNET = 'https://www.php.net/releases/index.php?json&version={}'
-SURYPKG = 'https://packages.sury.org/php/dists/{suite}/main/binary-amd64/Packages.xz'
-SURYPOOL = 'https://packages.sury.org/php/pool/main/p/{pkg}/{pkg}_{ver}.debian.tar.xz'
-PHPSRC_RELEASES = 'https://api.github.com/repos/php/php-src/releases?per_page=50'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from php_sources import (  # noqa: E402
+    DSC_SUITE, PHPNET, PHPSRC_RELEASES, SERIES_SNAPSHOT, SNAPSHOT_OS_TAG, SURIES, SURYPKG,
+    collect_pins, defaults_filename, fetch, fetch_json, fetch_sury_series, parse_sury_index,
+    strip_epoch, sury_filename,
+)
+
 HEADERS = {'User-Agent': 'volucer-packaging-php-watch'}
-
-# Sury's debian revision carries the OS version after `debsuryorg`; map it to the suite codename.
-SURIES = {'22.04': 'jammy', '24.04': 'noble', '26.04': 'resolute', '12': 'bookworm', '13': 'trixie'}
-# Repo suite directory names used in .dsc file names (xUbuntu_24.04, Debian_13, ...).
-DSC_SUITE = {'xUbuntu_22.04': '22.04', 'xUbuntu_24.04': '24.04', 'xUbuntu_26.04': '26.04',
-             'Debian_12': '12', 'Debian_13': '13'}
-OS_TAG_RE = re.compile(r'debsuryorg(' +
-                       '|'.join(re.escape(k) for k in sorted(SURIES, key=len, reverse=True)) +
-                       r')(?:\.|\+|$)')
-SERIES_SNAPSHOT = Path('obs/packages/php/sury-patch-series.json')
-# The snapshot is taken from the noble (24.04) tarballs, where all tracked branches exist.
-SNAPSHOT_OS_TAG = '24.04'
-
-
-def fetch(url, timeout=60):
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
-
-
-def fetch_json(url):
-    return json.loads(fetch(url).decode('utf-8'))
-
-
-def fetch_sury_series(pkg, ver, cache):
-    """Ordered patch names from debian/patches/series in a Sury .debian.tar.xz (None if gone)."""
-    url = SURYPOOL.format(pkg=pkg, ver=ver)
-    if url in cache:
-        return cache[url]
-    try:
-        data = fetch(url, timeout=90)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            cache[url] = None
-            return None
-        raise
-    series = []
-    try:
-        with tarfile.open(fileobj=io.BytesIO(data), mode='r:xz') as tar:
-            members = [m for m in tar.getmembers() if m.name.endswith('patches/series')]
-            if members:
-                text = tar.extractfile(members[0]).read().decode('utf-8', 'replace')
-                for line in text.splitlines():
-                    line = line.strip()
-                    if line and not line.startswith('#'):
-                        series.append(line.split()[0])
-    except (tarfile.TarError, lzma.LZMAError):
-        cache[url] = None
-        return None
-    cache[url] = series
-    return series
-
-
-def parse_services(path):
-    """-> list of {param: value} for every `download_url` service in a _service file."""
-    text = path.read_text(encoding='utf-8')
-    services = []
-    for block in re.findall(r'<service name="download_url">(.*?)</service>', text, re.DOTALL):
-        services.append(dict(re.findall(r'<param name="([^"]+)">([^<]*)</param>', block)))
-    return services
-
-
-def strip_epoch(version):
-    return re.sub(r'^\d+:', '', version)
-
-
-def collect_pins(root):
-    pins = {
-        'upstream': {},       # branch -> version (php.net tarball in _service)
-        'upstream_file': {},  # branch -> tarball filename as staged in the OBS package
-        'sury': {},           # branch -> {os_tag: sury source version}
-        'sury_file': {},      # (branch, os_tag) -> debian tarball filename in the OBS package
-        'defaults': None,     # sury php-defaults version from _service
-        'defaults_file': None,
-    }
-    for params in parse_services(root / 'obs/packages/php/_service'):
-        url, filename = params.get('url', ''), params.get('filename', '')
-        m = re.match(r'https://www\.php\.net/distributions/php-([0-9.]+)\.tar\.xz$', url)
-        if m:
-            branch = '.'.join(m.group(1).split('.')[:2])
-            pins['upstream'][branch] = m.group(1)
-            pins['upstream_file'][branch] = filename or url.rsplit('/', 1)[-1]
-            continue
-        m = re.match(r'https://packages\.sury\.org/php/pool/main/p/php([0-9]+\.[0-9]+)/'
-                     r'php\1_([^/]+)\.debian\.tar\.xz$', url)
-        if m:
-            branch, ver = m.group(1), m.group(2)
-            os_m = OS_TAG_RE.search(ver)
-            if not os_m:
-                sys.exit(f'check-php: cannot determine the OS tag of {url}')
-            os_tag = os_m.group(1)
-            pins['sury'].setdefault(branch, {})[os_tag] = ver
-            pins['sury_file'][(branch, os_tag)] = filename or url.rsplit('/', 1)[-1]
-            continue
-        sys.exit(f'check-php: unrecognised php _service url: {url}')
-    for params in parse_services(root / 'obs/packages/php-common/_service'):
-        url = params.get('url', '')
-        m = re.match(r'https://packages\.sury\.org/php/pool/main/p/php-defaults/'
-                     r'php-defaults_([^/]+)\.tar\.xz$', url)
-        if m:
-            pins['defaults'] = m.group(1)
-            pins['defaults_file'] = params.get('filename', '')
-    if not pins['upstream'] or not pins['sury'] or not pins['defaults']:
-        sys.exit('check-php: could not read all pins from _service files')
-    return pins
-
-
-def parse_sury_index(suite):
-    """-> ({'php8.5': source version, 'php8.3': ..., 'php7.4': ...}, php-defaults version)."""
-    raw = lzma.decompress(fetch(SURYPKG.format(suite=suite), timeout=90))
-    cli = {}
-    defaults = None
-    for stanza in raw.decode('utf-8', 'replace').split('\n\n'):
-        fields = {}
-        key = None
-        for line in stanza.splitlines():
-            if line[:1] in (' ', '\t') and key:
-                fields[key] += '\n' + line.strip()
-                continue
-            if ':' in line:
-                key, value = line.split(':', 1)
-                key, fields[key.strip()] = key.strip(), value.strip()
-        pkg = fields.get('Package', '')
-        source = fields.get('Source', pkg)
-        m = re.match(r'^(\S+)(?:\s+\(([^)]+)\))?$', source)
-        if not m:
-            continue
-        src, srcver = m.group(1), m.group(2)
-        if pkg in ('php8.5-cli', 'php8.3-cli', 'php7.4-cli'):
-            cli[src] = srcver or strip_epoch(fields.get('Version', ''))
-        if src == 'php-defaults' and srcver and 'debsuryorg' in srcver:
-            # The distro's own php-defaults (95+...) shares the index; keep Sury's, highest one.
-            if defaults is None or defaults_key(srcver) > defaults_key(defaults):
-                defaults = srcver
-    return cli, defaults
-
-
-def defaults_key(version):
-    m = re.match(r'^(\d+)', version)
-    return int(m.group(1)) if m else -1
 
 
 def check_internal(root, pins):
@@ -228,17 +90,171 @@ def check_internal(root, pins):
     return issues
 
 
+def series_state(branch, snapshot, sury_cli, cache):
+    """Compare the noble tarball's patch series with the snapshot entry for a branch."""
+    avail = sury_cli.get(SNAPSHOT_OS_TAG, {}).get('php' + branch)
+    entry = snapshot.get(branch) if snapshot else None
+    if not avail:
+        return {'available': None, 'snapshot': entry.get('version') if entry else None,
+                'changed': None, 'added': [], 'dropped': [], 'note': 'no Sury version published'}
+    if not entry:
+        return {'available': avail, 'snapshot': None, 'changed': None, 'added': [], 'dropped': [],
+                'note': 'no snapshot entry'}
+    if avail == entry.get('version'):
+        return {'available': avail, 'snapshot': entry['version'], 'changed': False,
+                'added': [], 'dropped': []}
+    new = fetch_sury_series('php' + branch, avail, cache)
+    if new is None:
+        return {'available': avail, 'snapshot': entry['version'], 'changed': None,
+                'added': [], 'dropped': [], 'note': 'new tarball not found in the pool'}
+    old = entry.get('series', [])
+    added = [p for p in new if p not in old]
+    dropped = [p for p in old if p not in new]
+    return {'available': avail, 'snapshot': entry['version'], 'changed': bool(added or dropped),
+            'added': added, 'dropped': dropped, 'note': '', 'new_series': new}
+
+
+def classify(pins, tracked, upstream, sury_cli, sury_defaults, series, alpine_pkgver, internal):
+    plan = {
+        'drift': False,
+        'auto_eligible': False,
+        'review_reasons': [],
+        'upstream': {},
+        'sury': {},
+        'defaults': None,
+        'alpine': None,
+        'series': series,
+        'internal': internal,
+    }
+    review = plan['review_reasons']
+
+    for branch in tracked:
+        pinned = pins['upstream'][branch]
+        latest = upstream[branch].get('version')
+        plan['upstream'][branch] = {'pinned': pinned, 'latest': latest,
+                                    'changed': latest != pinned, 'auto': False}
+    for branch in tracked:
+        rows = {}
+        for os_tag, suite in SURIES.items():
+            if os_tag not in pins['sury'].get(branch, {}):
+                continue
+            pinned = pins['sury'][branch][os_tag]
+            avail = sury_cli[os_tag].get('php' + branch)
+            rows[os_tag] = {'suite': suite, 'pinned': pinned, 'available': avail,
+                            'changed': bool(avail and avail != pinned), 'auto': False,
+                            'filename': sury_filename(branch, avail) if avail else None}
+        plan['sury'][branch] = rows
+
+    pinned_base = pins['defaults'].split('+')[0]
+    # php-common stages the Debian 13 (trixie) php-defaults tarball; the other suites differ
+    # only in the top-level directory name (see php-common/_service).
+    avail_defaults = sury_defaults.get('13')
+    avail_base = avail_defaults.split('+')[0] if avail_defaults else None
+    plan['defaults'] = {
+        'pinned': pins['defaults'],
+        'available': avail_defaults,
+        'changed': bool(avail_base and avail_base != pinned_base),
+        'auto': False,
+        'filename': defaults_filename(avail_defaults) if avail_defaults else None,
+    }
+
+    # 8.5 upstream release: auto when Sury packaged the same version for every suite and his
+    # patch series did not change; the RPM build has no 8.5 patches of its own to reconcile.
+    up85 = plan['upstream'].get('8.5')
+    if up85 and up85['changed']:
+        suites = plan['sury'].get('8.5', {})
+        packaged = bool(suites) and all(
+            e['changed'] and (e['available'] or '').startswith(up85['latest'] + '-')
+            for e in suites.values())
+        s85 = series.get('8.5', {})
+        series_ok = s85.get('changed') is False
+        if packaged and series_ok:
+            up85['auto'] = True
+            for e in suites.values():
+                e['auto'] = True
+        elif not packaged:
+            review.append(f'8.5: php.net has {up85["latest"]}, but Sury has not published it '
+                          'for all five suites yet')
+        else:
+            review.append(f'8.5: Sury\'s patch series changed for {s85.get("available", "?")} — '
+                          'check whether the fixes are upstream or need copying like 8.3')
+
+    # Other upstream releases all need review.
+    for branch, up in plan['upstream'].items():
+        if branch == '8.5' or not up['changed']:
+            continue
+        if branch == '7.4':
+            review.append(f'7.4: unexpected upstream change to {up["latest"]} (EOL branch) — '
+                          'manual review')
+        else:
+            review.append(f'{branch}: php.net has {up["latest"]}; the RPM build copies Sury\'s '
+                          f'patches for {branch} (obs/packages/php/php-{branch}.*-*.patch) — '
+                          'review/rename them and bump that branch by hand')
+
+    # Sury packaging updates when upstream did not change for the branch.
+    for branch in tracked:
+        up = plan['upstream'][branch]
+        entries = plan['sury'][branch]
+        changed = [e for e in entries.values() if e['changed']]
+        if not changed or up['changed']:
+            # With an upstream change, the supy entries were settled above (auto for 8.5, review
+            # for the rest); do not bump DEB packages to a new upstream Sury version independently.
+            continue
+        if branch == '7.4':
+            for e in changed:
+                e['auto'] = True
+        else:
+            st = series.get(branch, {})
+            if st.get('changed') is False:
+                for e in changed:
+                    e['auto'] = True
+            elif st.get('changed') is None:
+                review.append(f'{branch}: Sury published {st.get("available", "?")} but its '
+                              f'patch series could not be compared ({st.get("note", "no snapshot")})')
+            else:
+                review.append(f'{branch}: Sury\'s patch series changed for {st.get("available")} '
+                              '— review the added/dropped patches (see report)')
+
+    if plan['defaults']['changed']:
+        plan['defaults']['auto'] = True
+
+    if alpine_pkgver is not None and '8.5' in pins['upstream']:
+        up85_auto = bool(up85 and up85['changed'] and up85['auto'])
+        target = up85['latest'] if up85_auto else pins['upstream']['8.5']
+        changed = alpine_pkgver != target
+        plan['alpine'] = {'pinned': alpine_pkgver, 'target': target, 'changed': changed,
+                          'auto': bool(up85_auto and changed)}
+        if changed and not plan['alpine']['auto']:
+            review.append(f'alpine/php85-zts: pkgver {alpine_pkgver} != pinned 8.5 {target}')
+
+    if internal:
+        review.append('inconsistent pins inside the repository (see report)')
+
+    changed_sury = any(e['changed'] for rows in plan['sury'].values() for e in rows.values())
+    changed_up = any(up['changed'] for up in plan['upstream'].values())
+    changed_alpine = bool(plan['alpine'] and plan['alpine']['changed'])
+    plan['drift'] = (changed_up or changed_sury or plan['defaults']['changed'] or
+                     changed_alpine or bool(internal))
+    auto_actions = (
+        any(up['changed'] and up['auto'] for up in plan['upstream'].values()) or
+        any(e['changed'] and e['auto'] for rows in plan['sury'].values() for e in rows.values()) or
+        (plan['defaults']['changed'] and plan['defaults']['auto']) or
+        (plan['alpine'] and plan['alpine']['changed'] and plan['alpine']['auto']))
+    plan['auto_eligible'] = bool(plan['drift'] and not review and auto_actions)
+    return plan
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--root', default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument('--report', help='write the Markdown report here (default: stdout)')
-    ap.add_argument('--github-output', help='append drift=true|false for GitHub Actions')
+    ap.add_argument('--plan', help='write the machine-readable plan JSON here')
+    ap.add_argument('--github-output', help='append drift=true|false and auto=true|false')
     args = ap.parse_args()
     root = Path(args.root).resolve()
 
     pins = collect_pins(root)
     tracked = sorted(pins['upstream'])
-    drift = False
 
     # --- upstream (php.net) ---
     upstream = {branch: fetch_json(PHPNET.format(branch)) for branch in tracked}
@@ -247,7 +263,6 @@ def main():
         info = upstream[branch]
         latest, pinned = info.get('version', ''), pins['upstream'][branch]
         if latest != pinned:
-            drift = True
             upstream_drift.append((branch, pinned, latest, info.get('date', ''),
                                    ','.join(info.get('tags', []))))
 
@@ -283,59 +298,44 @@ def main():
             pinned = pins['sury'][branch][os_tag]
             available = cli.get('php' + branch)
             if available and available != pinned:
-                drift = True
                 sury_drift.append((branch, suite, pinned, available))
 
-    # Sury removes superseded source tarballs from the pool, so the series of the pinned version
-    # cannot be fetched later; compare newly published tarballs against the committed snapshot.
-    series_diffs = []
+    # --- patch-series state against the snapshot ---
+    series_cache = {}
+    snapshot = None
     snap_path = root / SERIES_SNAPSHOT
     if snap_path.exists():
         snapshot = json.loads(snap_path.read_text(encoding='utf-8'))
-        for branch in tracked:
-            avail = sury_cli.get(SNAPSHOT_OS_TAG, {}).get('php' + branch)
-            entry = snapshot.get(branch)
-            if not avail or not entry or avail == entry.get('version'):
-                continue
-            new = fetch_sury_series('php' + branch, avail, {})
-            if new is None:
-                series_diffs.append((branch, entry.get('version', '?'), avail, None, None,
-                                     'new tarball not found in the pool'))
-                continue
-            old = entry.get('series', [])
-            added = [p for p in new if p not in old]
-            dropped = [p for p in old if p not in new]
-            if added or dropped:
-                series_diffs.append((branch, entry.get('version', '?'), avail, added, dropped, ''))
-    else:
-        series_diffs.append(('all', '?', '?', None, None,
-                             f'{SERIES_SNAPSHOT} snapshot missing'))
+    series = {branch: series_state(branch, snapshot, sury_cli, series_cache) for branch in tracked}
 
-    # php-defaults: one tarball (the Debian 13 one) serves every suite; compare the base version.
+    # --- php-defaults (one tarball serves every suite) ---
+    defaults_base = pins['defaults'].split('+')[0]
     defaults_drift = []
     seen_defaults = set()
     for os_tag, defaults in sury_defaults.items():
         if not defaults:
             continue
         base = defaults.split('+')[0]
-        pinned_base = pins['defaults'].split('+')[0]
-        if base != pinned_base and (SURIES[os_tag], base) not in seen_defaults:
+        if base != defaults_base and (SURIES[os_tag], base) not in seen_defaults:
             seen_defaults.add((SURIES[os_tag], base))
-            drift = True
-            defaults_drift.append((SURIES[os_tag], pinned_base, base, defaults))
+            defaults_drift.append((SURIES[os_tag], defaults_base, base, defaults))
 
-    # --- Alpine ZTS pin vs upstream 8.5 ---
-    alpine_issue = None
+    # --- Alpine ZTS pin ---
+    alpine_pkgver = None
     alpine_apk = root / 'alpine/php85-zts/APKBUILD'
-    if alpine_apk.exists() and '8.5' in pins['upstream']:
+    if alpine_apk.exists():
         m = re.search(r'^pkgver=(\S+)', alpine_apk.read_text(encoding='utf-8'), re.MULTILINE)
-        if m and m.group(1) != pins['upstream']['8.5']:
-            drift = True
-            alpine_issue = (m.group(1), pins['upstream']['8.5'], upstream['8.5'].get('version', ''))
+        if m:
+            alpine_pkgver = m.group(1)
+    alpine_issue = None
+    if alpine_pkgver and '8.5' in pins['upstream'] and alpine_pkgver != pins['upstream']['8.5']:
+        alpine_issue = (alpine_pkgver, pins['upstream']['8.5'], upstream['8.5'].get('version', ''))
 
     internal = check_internal(root, pins)
-    if internal:
-        drift = True
+
+    plan = classify(pins, tracked, upstream, sury_cli, sury_defaults, series, alpine_pkgver, internal)
+    drift = plan['drift']
+    auto = plan['auto_eligible']
 
     # --- report ---
     out = ['## PHP packaging drift report', '',
@@ -343,6 +343,13 @@ def main():
            'by `scripts/check-php.py`.', '']
     if not drift:
         out += ['All PHP pins match php.net and packages.sury.org. Nothing to do.', '']
+    elif auto:
+        out += ['Classification: **auto-bump eligible** — `php-release.yml` is dispatched to '
+                'update the pins and rebuild.', '']
+    else:
+        out += ['Classification: **needs review** — nothing is bumped automatically.', '']
+        out += [f'- {reason}' for reason in plan['review_reasons']]
+        out.append('')
 
     out += ['### Upstream (php.net)', '']
     if upstream_drift:
@@ -360,8 +367,8 @@ def main():
                 ', '.join(untracked) + '. A new minor branch needs a flavor, `php_api` and plugin work.']
     if alpine_issue:
         out += ['', f'**Alpine ZTS:** `alpine/php85-zts/APKBUILD` is at {alpine_issue[0]}, '
-                    f'upstream 8.5 is {alpine_issue[2]} (pinned {alpine_issue[1]} here); bump '
-                    '`pkgver` and its `sha512sums` entry.']
+                    f'upstream 8.5 is {alpine_issue[2]} (pinned {alpine_issue[1]} here); '
+                    '`pkgver` and its `sha512sums` entry need the new version.']
 
     out += ['', '### Sury packaging (packages.sury.org/php)', '']
     if sury_drift:
@@ -380,22 +387,17 @@ def main():
                 ', '.join(f'{suite} {ver}' for suite, _, _, ver in defaults_drift) +
                 '. Bump `obs/packages/php-common/_service` and `php-common.dsc`.']
 
-    if series_diffs:
-        out += ['', '### Sury patch series changes (`debian/patches/series`)', '']
-        seen = set()
-        for branch, old_ver, new_ver, added, dropped, note in series_diffs:
-            key = (branch, old_ver, new_ver, tuple(added or ()), tuple(dropped or ()), note)
-            if key in seen:
-                continue
-            seen.add(key)
-            if note:
-                out.append(f'- **{branch}**: {note}.')
-                continue
+    shown = []
+    for branch in tracked:
+        st = series.get(branch, {})
+        if st.get('changed') is None and st.get('note') and st.get('available'):
+            shown.append(f'- **{branch}**: {st["note"]}.')
+        elif st.get('changed'):
             parts = []
-            if added:
-                parts.append('added: ' + ', '.join(f'`{p}`' for p in added))
-            if dropped:
-                parts.append('dropped: ' + ', '.join(f'`{p}`' for p in dropped))
+            if st.get('added'):
+                parts.append('added: ' + ', '.join(f'`{p}`' for p in st['added']))
+            if st.get('dropped'):
+                parts.append('dropped: ' + ', '.join(f'`{p}`' for p in st['dropped']))
             hint = ''
             if branch == '8.3':
                 hint = (' - copy the fixes the RPM build needs into `obs/packages/php/` '
@@ -403,7 +405,10 @@ def main():
             elif branch == '7.4':
                 hint = (' - the 7.4 RPM spec applies the whole series; check our two extra '
                         'patches still apply.')
-            out.append(f'- **{branch}** ({old_ver} -> {new_ver}): ' + '; '.join(parts) + hint)
+            shown.append(f'- **{branch}** ({st["snapshot"]} -> {st["available"]}): ' +
+                         '; '.join(parts) + hint)
+    if shown:
+        out += ['', '### Sury patch series changes (`debian/patches/series`)', ''] + shown
         out += ['', 'After reviewing, update `obs/packages/php/sury-patch-series.json` to the new '
                 'version and series list.']
 
@@ -416,9 +421,18 @@ def main():
         Path(args.report).write_text(report, encoding='utf-8')
     else:
         sys.stdout.write(report)
+    if args.plan:
+        # Drop the verbose per-patch series lists except the diff, keep the plan compact.
+        plan_out = dict(plan)
+        plan_out['untracked'] = untracked
+        plan_out['series'] = {
+            b: {k: v for k, v in st.items() if k != 'new_series'} for b, st in series.items()
+        }
+        Path(args.plan).write_text(json.dumps(plan_out, indent=2) + '\n', encoding='utf-8')
     if args.github_output:
         with open(args.github_output, 'a', encoding='utf-8') as f:
             f.write(f'drift={"true" if drift else "false"}\n')
+            f.write(f'auto={"true" if auto else "false"}\n')
     return 0
 
 

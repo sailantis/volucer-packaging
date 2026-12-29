@@ -303,12 +303,24 @@ binary `Packages.xz` indexes for the five suites (jammy, noble, resolute, bookwo
 checks the Alpine `php85-zts` pkgver and that the spec/.dsc pins agree with `_service`, and
 diffs the `debian/patches/series` of newly published Sury tarballs against the committed
 snapshot `obs/packages/php/sury-patch-series.json` (Sury deletes superseded tarballs from the
-pool, so the snapshot is the only baseline for what changed). Any difference opens or updates a
-single "PHP packaging drift" issue, which closes itself once the pins catch up. The watch is
-report-only: a PHP bump needs a human look at the patch series (7.4's RPM spec applies Sury's
-whole series; 8.3 copies individual fixes — see OBS build mechanics) and a new minor branch
-needs a flavor, `php_api` and plugin work. After reviewing a patch-series change, update
-`sury-patch-series.json` to the new version and series list.
+pool, so the snapshot is the only baseline for what changed).
+
+`check-php.py` classifies each difference as mechanical (`auto`) or as needing review:
+
+- **Mechanical**: a Sury packaging revision whose patch series did not change (8.3/8.5), any
+  7.4 Sury revision (the 7.4 RPM spec applies his whole series), `php-defaults` for
+  `php-common`, and an 8.5 point release Sury has packaged for all five suites with an
+  unchanged patch series. `php-watch.yml` then dispatches `.github/workflows/php-release.yml`,
+  which runs `scripts/bump-php.py` to rewrite the pins (and advance `sury-patch-series.json`),
+  uploads the changed `obs/packages/php*` files to OBS with `OBS_TOKEN`, and pushes the commit
+  with the App token so `trigger-obs.yml` (and `alpine.yml` when the Alpine ZTS pin moved)
+  rebuilds.
+- **Needs review**: an 8.3 upstream release (the RPM build copies Sury's non-upstream fixes as
+  `obs/packages/php/php-8.3.*-*.patch`; they must be checked, renamed or dropped), a changed
+  Sury patch series for 8.3 or 8.5, a new minor branch (needs a flavor, `php_api` and plugin
+  work), or inconsistent pins inside the repository. Those open or update the single
+  "PHP packaging drift" issue, which closes itself once everything is in sync again;
+  `php-release.yml` refuses such a plan.
 
 ### Smoke test
 
@@ -548,7 +560,10 @@ scripts/
   smoke-matrix.py                   derive the smoke-test job matrix (repos, images, arches)
                                     from targets.yml
   check-php.py                      compare PHP pins with php.net and packages.sury.org, diff
-                                    Sury patch series (run by php-watch.yml)
+                                    Sury patch series; emits the plan php-watch.yml dispatches
+  bump-php.py                       apply an auto-eligible PHP plan (pins, changelogs,
+                                    Alpine checksum, sury-patch-series.json)
+  php_sources.py                    shared php.net / Sury helpers for the two PHP scripts
   test-repo.sh                      install a repository's packages in a container and serve
                                     PHP through both plugin flavours
 obs/
@@ -584,8 +599,11 @@ alpine/
   trigger-obs.yml                   triggers OBS rebuilds on tags/pushes
   upstream-release.yml              packages a new volucer / volucer-php-plugin release:
                                     bumps pins, uploads to OBS, pushes the commit
-  php-watch.yml                     daily PHP pin / Sury patch-series drift check, opens or
-                                    updates a "PHP packaging drift" issue
+  php-watch.yml                     daily PHP pin check; dispatches php-release.yml for
+                                    mechanical drift, otherwise opens the "PHP packaging
+                                    drift" issue
+  php-release.yml                   applies a mechanical PHP plan: bumps pins, uploads to
+                                    OBS, pushes the commit
   smoke-test.yml                    derives its matrix from targets.yml, installs each
                                     repository's packages in a container and serves PHP
                                     through both plugin flavours

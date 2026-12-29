@@ -1,14 +1,14 @@
 name: PHP release watch
 
 # Polls php.net and packages.sury.org for the PHP stack pins (scripts/check-php.py) once a day
-# and opens or updates a single "PHP packaging drift" issue when something moved:
-#   - a new upstream PHP release for a tracked branch (8.5, 8.3, 7.4),
-#   - a new Sury packaging revision per suite (including php-defaults for php-common),
-#   - a changed Sury debian/patches/series (diffed against obs/packages/php/sury-patch-series.json;
-#     the 7.4 RPM build applies the whole series, 8.3 copies individual fixes),
-#   - an inconsistent pin inside the repository (spec/.dsc vs _service).
-# Report-only: the bump needs a human look at the patch series, and a new minor branch needs a
-# flavor, php_api and plugin work. The issue closes itself once everything is in sync again.
+# and classifies the drift:
+#   - mechanical ("auto"): a Sury packaging revision with an unchanged patch series for
+#     8.3/8.5, any 7.4 Sury revision, php-defaults (php-common), an 8.5 point release Sury has
+#     packaged for all five suites with an unchanged patch series -> dispatches php-release.yml,
+#     which bumps the pins, uploads to OBS and pushes (trigger-obs.yml and alpine.yml rebuild);
+#   - needs review: an 8.3 upstream release (the RPM build copies Sury's patches), a changed
+#     Sury patch series for 8.3/8.5, a new minor branch, inconsistent pins -> opens or updates
+#     the single "PHP packaging drift" issue, which closes itself once everything is in sync.
 
 on:
   schedule:
@@ -31,25 +31,48 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -eux
-          python3 scripts/check-php.py --report php-drift.md --github-output "$GITHUB_OUTPUT"
+          python3 scripts/check-php.py --plan php-plan.json --report php-drift.md \
+            --github-output "$GITHUB_OUTPUT"
           cat php-drift.md
 
-      - name: Update the drift issue
+      - uses: actions/create-github-app-token@v3
+        id: app
+        if: steps.check.outputs.drift == 'true' && steps.check.outputs.auto == 'true'
+        with:
+          client-id: ${{ secrets.PACKAGING_CLIENT_ID }}
+          private-key: ${{ secrets.PACKAGING_APP_KEY }}
+          owner: sailantis
+          repositories: volucer-packaging
+
+      - name: Dispatch php-release.yml (mechanical drift)
+        if: steps.check.outputs.drift == 'true' && steps.check.outputs.auto == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -eu
+          gh api repos/sailantis/volucer-packaging/dispatches --input - <<EOF
+          {"event_type":"php-release","client_payload":{}}
+          EOF
+
+      - name: Update the drift issue (drift that needs review)
         env:
           GH_TOKEN: ${{ github.token }}
           DRIFT: ${{ steps.check.outputs.drift }}
+          AUTO: ${{ steps.check.outputs.auto }}
         run: |
           set -eu
           title="PHP packaging drift"
           existing=$(gh issue list --state open --limit 100 --json number,title \
             --jq '.[] | select(.title == "PHP packaging drift") | .number' | head -n 1)
-          if [ "$DRIFT" = "true" ]; then
+          if [ "$DRIFT" = "true" ] && [ "$AUTO" != "true" ]; then
             if [ -n "$existing" ]; then
               gh issue edit "$existing" --body-file php-drift.md
               echo "updated issue #${existing}"
             else
               gh issue create --title "$title" --body-file php-drift.md
             fi
+          elif [ "$DRIFT" = "true" ]; then
+            echo "mechanical drift dispatched to php-release.yml; no issue needed"
           elif [ -n "$existing" ]; then
             gh issue close "$existing" --comment "All PHP pins match php.net and packages.sury.org again."
           else

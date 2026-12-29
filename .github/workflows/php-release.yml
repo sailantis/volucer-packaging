@@ -1,0 +1,119 @@
+name: PHP auto-release
+
+# Applies a mechanical PHP drift (php-watch.yml's check-php.py plan) and pushes it so OBS and
+# Alpine rebuild: Sury packaging revisions with an unchanged patch series for 8.3/8.5, any 7.4
+# Sury revision (the RPM spec applies his whole series), php-defaults (php-common), and an 8.5
+# point release Sury has packaged for all five suites with an unchanged patch series.
+#
+# Dispatched by php-watch.yml (repository_dispatch, event `php-release`) or by hand. Anything
+# check-php.py classifies as needing review (8.3 upstream releases, changed 8.3/8.5 patch
+# series, new minor branches, inconsistent pins) is refused here and stays in the issue.
+
+on:
+  repository_dispatch:
+    types: [php-release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      OBS_PROJECT: home:sailantis
+      OBS_API: https://api.opensuse.org
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ secrets.PACKAGING_CLIENT_ID }}
+          private-key: ${{ secrets.PACKAGING_APP_KEY }}
+          owner: sailantis
+          repositories: volucer-packaging
+
+      # The App token is what makes the push trigger trigger-obs.yml and alpine.yml.
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Classify the current drift
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eux
+          python3 scripts/check-php.py --plan php-plan.json --report php-drift.md \
+            --github-output "$GITHUB_OUTPUT"
+          cat php-drift.md
+
+      - name: Bump the PHP pins
+        id: bump
+        if: steps.plan.outputs.drift == 'true' && steps.plan.outputs.auto == 'true'
+        run: |
+          set -euxo pipefail
+          python3 scripts/bump-php.py --plan php-plan.json --github-output "$GITHUB_OUTPUT" \
+            | tee "$RUNNER_TEMP/bump-summary.txt"
+          git diff --stat
+
+      - name: Refuse drift that needs review
+        if: steps.plan.outputs.drift == 'true' && steps.plan.outputs.auto != 'true'
+        run: |
+          echo "::error::PHP drift needs manual review; nothing was bumped (see php-drift.md)"
+          cat php-drift.md
+          exit 1
+
+      # Files are uploaded one by one so the API token needs no osc checkout; each package's
+      # _service goes last, because committing a changed _service is what makes OBS re-run the
+      # source services (download_url) and fetch the new tarballs.
+      - name: Upload changed recipes to OBS
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+        run: |
+          set -eu
+          [ -n "${OBS_TOKEN:-}" ] || { echo "::error::OBS_TOKEN secret is not configured" >&2; exit 1; }
+          upload() {
+            pkg=$1
+            file=$2
+            name=$(basename "$file")
+            code=$(curl -sS -o "$RUNNER_TEMP/obs-response" -w '%{http_code}' -X PUT \
+              -H "Authorization: Token ${OBS_TOKEN}" \
+              --data-binary "@${file}" \
+              "${OBS_API}/source/${OBS_PROJECT}/${pkg}/${name}")
+            case "$code" in
+              2*) echo "uploaded ${pkg}/${name} (HTTP ${code})" ;;
+              *)
+                echo "::error::upload of ${pkg}/${name} failed (HTTP ${code}):" >&2
+                cat "$RUNNER_TEMP/obs-response" >&2
+                exit 1
+                ;;
+            esac
+          }
+          for pkg in php php-common; do
+            files=$(git diff --name-only -- "obs/packages/${pkg}" | sort)
+            [ -n "$files" ] || continue
+            for f in $files; do
+              # sury-patch-series.json is the repository's drift baseline, not OBS package
+              # source; _service goes last (see above).
+              case "$(basename "$f")" in
+                _service|sury-patch-series.json) continue ;;
+              esac
+              upload "$pkg" "$f"
+            done
+            if git diff --quiet -- "obs/packages/${pkg}/_service"; then
+              :
+            else
+              upload "$pkg" "obs/packages/${pkg}/_service"
+            fi
+          done
+
+      - name: Commit and push the bump
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          set -eux
+          git config user.name "sailantis-packaging"
+          git config user.email "noreply@sailantis.dev"
+          git add obs/packages/php obs/packages/php-common alpine/php85-zts
+          git commit -m "php: automatic upstream/Sury bump" -m "$(cat "$RUNNER_TEMP/bump-summary.txt")"
+          git push origin HEAD:main
