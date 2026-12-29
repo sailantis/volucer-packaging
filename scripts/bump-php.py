@@ -23,15 +23,18 @@ changed=true|false to --github-output.
 import argparse
 import datetime
 import hashlib
+import io
 import json
+import lzma
 import re
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from php_sources import (  # noqa: E402
-    DSC_SUITE, SERIES_SNAPSHOT, SNAPSHOT_OS_TAG, SURYPOOL, fetch_sury_series,
+    DSC_SUITE, SERIES_SNAPSHOT, SNAPSHOT_OS_TAG, SURYPOOL, fetch, fetch_sury_series,
     sury_filename,
 )
 
@@ -85,6 +88,99 @@ def edit_service(text, old_url, new_url, new_filename, path):
         die(f'{path}: download_url {old_url} matched {hit[0]} services')
     return out
 
+
+
+def fetch_sury_control(pkg, ver, cache):
+    """-> (Build-Depends, Build-Conflicts) field bodies from debian/control.in, or None."""
+    key = (pkg, ver)
+    if key in cache:
+        return cache[key]
+    try:
+        data = fetch(SURYPOOL.format(pkg=pkg, ver=ver), timeout=90)
+    except Exception:
+        cache[key] = None
+        return None
+    text = None
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode='r:xz') as tar:
+            members = [m for m in tar.getmembers() if m.name.endswith('debian/control.in')]
+            if members:
+                text = tar.extractfile(members[0]).read().decode('utf-8', 'replace')
+    except (tarfile.TarError, lzma.LZMAError):
+        text = None
+    if text is None:
+        cache[key] = None
+        return None
+    def field(name):
+        m = re.search(rf'^{name}:(.*?)(?=^[A-Z][\w-]*:)', text, re.MULTILINE | re.DOTALL)
+        return m.group(1) if m else None
+    res = (field('Build-Depends'), field('Build-Conflicts'))
+    cache[key] = res
+    return res
+
+
+def field_items(body):
+    """Split a Debian relation field on top-level commas -> normalized clauses."""
+    items, cur, depth = [], '', 0
+    for ch in body:
+        if ch in '([':
+            depth += 1
+        elif ch in ')]':
+            depth -= 1
+        if ch == ',' and depth == 0:
+            if cur.strip():
+                items.append(' '.join(cur.split()))
+            cur = ''
+        else:
+            cur += ch
+    if cur.strip():
+        items.append(' '.join(cur.split()))
+    return items
+
+
+def format_field(name, items):
+    pad = ' ' * (len(name) + 2)
+    lines = [f'{name}: {items[0]},' if len(items) > 1 else f'{name}: {items[0]}']
+    for i, item in enumerate(items[1:], start=1):
+        lines.append(f'{pad}{item}' + (',' if i < len(items) - 1 else ''))
+    return lines
+
+
+def replace_field(text, name, next_names, new_lines, path):
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith(name + ':')), None)
+    if start is None:
+        die(f'{path}: no {name} field')
+    end = len(lines)
+    for j in range(start + 1, len(lines)):
+        if any(lines[j].startswith(n + ':') for n in next_names):
+            end = j
+            break
+    return '\n'.join(lines[:start] + new_lines + lines[end:]) + ('\n' if text.endswith('\n') else '')
+
+
+def sync_dsc_build_deps(text, path, branch, suite_dir, sury_ver, control_cache):
+    """Rewrite Build-Depends/Build-Conflicts from Sury's control.in for this branch/suite."""
+    pkg = 'php' + branch
+    res = fetch_sury_control(pkg, sury_ver, control_cache)
+    if res is None:
+        die(f'{path}: could not fetch Sury control.in for {pkg} {sury_ver}')
+    bd_body, bc_body = res
+    if bd_body is None:
+        die(f'{path}: Sury control.in has no Build-Depends')
+    items = field_items(bd_body)
+    # Debian 13 removed uw-imap: libc-client-dev cannot be installed there and build.script
+    # disables the imap extension; keep it out of the 8.3 trixie recipe.
+    if branch == '8.3' and suite_dir == 'Debian_13':
+        items = [i for i in items if i != 'libc-client-dev']
+    text = replace_field(text, 'Build-Depends', ('Build-Conflicts', 'DEBTRANSFORM-TAR'),
+                         format_field('Build-Depends', items), path)
+    if bc_body is not None and bc_body.strip():
+        bc_items = field_items(bc_body)
+        if bc_items:
+            text = replace_field(text, 'Build-Conflicts', ('DEBTRANSFORM-TAR',),
+                                 format_field('Build-Conflicts', bc_items), path)
+    return text
 
 class Tree:
     def __init__(self, root):
@@ -191,6 +287,7 @@ def main():
             tree.write(rel, text)
 
     # --- .dsc files ---
+    control_cache = {}
     for dsc in sorted((root / php_dir).glob('*.dsc')):
         parts = dsc.name[:-len('.dsc')].split('-')
         branch, suite_dir = parts[0], parts[-1]
@@ -223,6 +320,11 @@ def main():
         if row:
             text = replace_once(text, r'^DEBTRANSFORM-FILES-TAR:\s*.*$',
                                 f'DEBTRANSFORM-FILES-TAR: {row["filename"]}', rel)
+        # Sury's packaging revisions sometimes change build dependencies; OBS expands the
+        # Build-Depends from this .dsc, so keep the two in step.
+        sury_ver = row['available'] if row else \
+            plan['sury'][branch][os_tag]['available']
+        text = sync_dsc_build_deps(text, rel, branch, suite_dir, sury_ver, control_cache)
         tree.write(rel, text)
     for branch, rows in sury_changed.items():
         if rows and not plan['upstream'][branch]['changed']:
