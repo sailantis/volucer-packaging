@@ -113,7 +113,9 @@ jobs:
             attempt=1
             while :; do
               code=$(curl -sS -D "$RUNNER_TEMP/obs-headers" -o "$RUNNER_TEMP/obs-response" \
-                -w '%{http_code}' -X PUT "${auth[@]}" --data-binary "@${file}" \
+                -w '%{http_code}' -X PUT "${auth[@]}" \
+                -H "Content-Type: application/octet-stream" \
+                --data-binary "@${file}" \
                 "${OBS_API}/source/${OBS_PROJECT}/${UPSTREAM}/${name}")
               case "$code" in 2*) break ;; esac
               if [ "$attempt" -ge 3 ]; then
