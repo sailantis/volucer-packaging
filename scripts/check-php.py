@@ -62,7 +62,7 @@ def check_internal(root, pins):
         text = dsc.read_text(encoding='utf-8')
         ver = re.search(r'^Version:\s*(\S+)', text, re.MULTILINE)
         if ver:
-            v = re.sub(r'-1$', '', strip_epoch(ver.group(1)))
+            v = re.sub(r'-\d+$', '', strip_epoch(ver.group(1)))
             want_up = pins['upstream'].get(branch)
             if want_up and v != want_up:
                 issues.append(f'`{dsc.name}`: Version `{v}` != upstream pin `{want_up}`')
