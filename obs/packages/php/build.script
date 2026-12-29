@@ -28,6 +28,11 @@ echo "build.script: flavor $flavor ($dsc)"
 # style version, including 8.5-zts.
 sed -i 's/php-common (>= 2:103~)/php-common/' debian/php-module.control.in
 
+# Sury's embed library description carries a stark "WARNING ... You have been
+# warned"; Volucer and other embedders link this library on purpose, so state the
+# ABI caveat as a neutral note in the package description instead.
+perl -0pi -e 's#\n \.\n WARNING: The embed SAPI is experimental.*?have been warned\.\n#\n .\n Note: the embed SAPI is a low-level integration interface; its API/ABI may\n still change between PHP minor releases, so embedders should rebuild against\n the PHP version they link.\n#s' debian/control.in
+
 # Debian 13 removed uw-imap, so libc-client-dev is not installable there and the
 # 8.3 imap extension cannot be built. Drop it from the extension list.
 if [ -f debian/rules.d/ext-imap.mk ] && [ ! -e /usr/include/c-client/c-client.h ]; then
