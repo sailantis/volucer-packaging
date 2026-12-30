@@ -59,15 +59,18 @@ loadable module, its manifest and (for NTS) the isolated host executable into
 %prep
 %autosetup -n volucer-php-plugin-%{version} -a1
 mkdir -p .cargo
-# volucer-module and volucer-worker are git dependencies (volucer tag v0.10.0-rc.5);
-# cargo needs a source replacement entry for that git source as well as crates.io.
-cat > .cargo/config.toml <<'CFG'
+# volucer-module and volucer-worker are git dependencies at the tag pinned in the plugin's
+# Cargo.toml. Read it from there rather than repeating it: a plugin release may pin a newer
+# Volucer, and a stale source-replacement key here fails the offline build.
+volucer_tag=$(grep -m1 '^volucer-module = ' Cargo.toml | sed 's/.*tag = "//; s/".*//')
+test -n "$volucer_tag"
+cat > .cargo/config.toml <<CFG
 [source.crates-io]
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.5"]
+[source."git+https://github.com/sailantis/volucer?tag=${volucer_tag}"]
 git = "https://github.com/sailantis/volucer"
-tag = "v0.10.0-rc.5"
+tag = "${volucer_tag}"
 replace-with = "vendored-sources"
 
 [source.vendored-sources]

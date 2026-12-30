@@ -5,7 +5,9 @@
 override_dh_auto_build:
 	set -e; \
 	mkdir -p .cargo; \
-	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source."git+https://github.com/sailantis/volucer?tag=v0.10.0-rc.5"]\ngit = "https://github.com/sailantis/volucer"\ntag = "v0.10.0-rc.5"\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor"\n' > .cargo/config.toml; \
+	volucer_tag=$$(grep -m1 '^volucer-module = ' Cargo.toml | sed 's/.*tag = "//; s/".*//'); \
+	test -n "$$volucer_tag"; \
+	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source."git+https://github.com/sailantis/volucer?tag=%s"]\ngit = "https://github.com/sailantis/volucer"\ntag = "%s"\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "vendor"\n' "$$volucer_tag" "$$volucer_tag" > .cargo/config.toml; \
 	tar -xzf ../SOURCES/vendor.tar.gz; \
 	PATH=/usr/lib/rust-1.99.1/bin:$$PATH CARGO_HOME=$(CURDIR)/.cargo-home CARGO_NET_OFFLINE=true \
 	    bash /usr/share/volucer-packaging/scripts/assemble-distro-sdk.sh --php-config php-config@PHPVER@ --dest "$$(pwd)/../php-sdk-@PHPVER@"; \
