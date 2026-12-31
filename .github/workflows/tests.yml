@@ -1,0 +1,22 @@
+name: Tests
+
+# Runs tests/test_packaging.py: the pure logic of the mirror publisher (tree swap, state
+# recovery, download retries) and of the PHP/release bump scripts. No network, no secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run script tests
+        run: python3 tests/test_packaging.py -v

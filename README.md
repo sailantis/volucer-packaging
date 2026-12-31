@@ -613,6 +613,10 @@ alpine/
   smoke-test.yml                    derives its matrix from targets.yml, installs each
                                     repository's packages in a container and serves PHP
                                     through both plugin flavours
+  tests.yml                         runs tests/test_packaging.py on pushes and pull requests
+tests/
+  test_packaging.py                 unit tests for the mirror publisher's swap/state/retry logic
+                                    and the check-php / bump-release logic (no network)
 ```
 
 The mirror layout is `<family>/<release>/`, e.g. `ubuntu/24.04/`, `opensuse/leap/16.1/`,
