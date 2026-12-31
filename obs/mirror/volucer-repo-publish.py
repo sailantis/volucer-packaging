@@ -82,6 +82,7 @@ RPMDB = os.path.join(SIGN_DIR, "rpmdb")
 ALPINE_PUBKEY = "/etc/volucer-repo/alpine-rsa.pub"
 
 STATE_FILE = os.path.join(CACHE, "state.json")
+STATE_PENDING = os.path.join(CACHE, "state.pending")
 REPOS_FILE = os.path.join(CACHE, "repos.json")
 RPMSIGN_FILE = os.path.join(CACHE, "rpmsign.json")
 
@@ -261,8 +262,8 @@ def exchange_live_and_staging():
     if libc.renameat2(AT_FDCWD, os.fsencode(STAGING), AT_FDCWD, os.fsencode(LIVE), RENAME_EXCHANGE) != 0:
         err = ctypes.get_errno()
         raise OSError(err, os.strerror(err))
-    # STAGING now holds the tree that was live a moment ago.
-    shutil.rmtree(STAGING)
+    # STAGING now holds the tree that was live a moment ago; the caller records the new
+    # generation and then removes it.
 
 
 # ---------------------------------------------------------------------------------------
@@ -279,6 +280,18 @@ def walk_files(root):
 
 def load_state():
     state = read_json(STATE_FILE, None)
+    pending = read_json(STATE_PENDING, None)
+    if pending is not None:
+        # finish_publish wrote the next state before swapping the trees. If LIVE still has the
+        # staged root's inode the swap happened and only the state.json rename was interrupted;
+        # otherwise the swap never ran and the old state is still the right one.
+        try:
+            st = os.stat(LIVE)
+        except FileNotFoundError:
+            st = None
+        if st is not None and [st.st_dev, st.st_ino] == pending.get("live_root"):
+            state = pending["state"]
+        os.unlink(STATE_PENDING)
     if state is None:
         # First publish of the atomic layout: everything live now is the current generation,
         # so nothing a client may still be using is dropped by the first swap.
@@ -854,38 +867,44 @@ def download_package(rel, cdn_url, api_url, headers, tmp_path, want):
     quoted = urllib.parse.quote(rel, safe="/~:+")
     last = None
     for url, hdrs in ((f"{cdn_url}/{quoted}", {}), (f"{api_url}/{quoted}", headers)):
-        try:
-            with fetch(url, hdrs, timeout=300) as resp:
-                length = resp.headers.get("Content-Length")
-                expected = int(length) if length and length.isdigit() else None
-                with open(tmp_path, "wb") as fh:
-                    n = 0
-                    while True:
-                        chunk = resp.read(1 << 20)
-                        if not chunk:
-                            break
-                        fh.write(chunk)
-                        n += len(chunk)
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                if expected is not None and n != expected:
-                    raise RuntimeError(f"short download: {n} != {expected}")
-                if hash_file(algo, tmp_path) != digest:
-                    raise RuntimeError(f"downloaded bytes do not match the published {algo}")
-                lm = resp.headers.get("Last-Modified")
-                if lm:
-                    ts = parsedate_to_datetime(lm).timestamp()
-                    os.utime(tmp_path, (ts, ts))
-                return
-        except urllib.error.HTTPError as exc:
-            last = f"HTTP {exc.code} from {url}"
-            if exc.code in (403, 404):
-                continue
-            raise RepoError(f"{rel}: {last}")
-        except Exception as exc:
-            last = f"{exc} from {url}"
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
+        for attempt in range(1, 4):
+            try:
+                with fetch(url, hdrs, timeout=300) as resp:
+                    length = resp.headers.get("Content-Length")
+                    expected = int(length) if length and length.isdigit() else None
+                    with open(tmp_path, "wb") as fh:
+                        n = 0
+                        while True:
+                            chunk = resp.read(1 << 20)
+                            if not chunk:
+                                break
+                            fh.write(chunk)
+                            n += len(chunk)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                    if expected is not None and n != expected:
+                        raise RuntimeError(f"short download: {n} != {expected}")
+                    if hash_file(algo, tmp_path) != digest:
+                        raise RuntimeError(f"downloaded bytes do not match the published {algo}")
+                    lm = resp.headers.get("Last-Modified")
+                    if lm:
+                        ts = parsedate_to_datetime(lm).timestamp()
+                        os.utime(tmp_path, (ts, ts))
+                    return
+            except urllib.error.HTTPError as exc:
+                last = f"HTTP {exc.code} from {url}"
+                # 403/404: try the other source (CDN vs API) rather than retrying this one.
+                if exc.code in (403, 404):
+                    break
+                # 429/5xx: the CDN answers these under load, so retry like fetch_bytes().
+                if exc.code not in (401, 429, 500, 502, 503, 504):
+                    raise RepoError(f"{rel}: {last}")
+            except Exception as exc:
+                last = f"{exc} from {url}"
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+            if attempt < 3:
+                time.sleep(2 ** attempt)
     raise RepoError(f"{rel}: not found on CDN or API ({last})")
 
 
@@ -987,12 +1006,16 @@ def sync_repo(repo, api_base, cdn_base, headers, public_name, workers, cached, r
     if errors:
         raise RepoError("; ".join(errors[:5]) + (f" (+{len(errors) - 5} more)" if len(errors) > 5 else ""))
 
+    # The build_* helpers verify the reused live metadata themselves (to fall back to
+    # regeneration); only freshly generated metadata still needs checking here.
     if kind == "deb":
         fingerprint, meta_files = build_deb_repo(public_name, cached)
-        verify_deb(STAGING, public_name)
+        if fingerprint is not None:
+            verify_deb(STAGING, public_name)
     else:
         fingerprint, meta_files = build_rpm_repo(public_name, staged, cached)
-        verify_rpm(STAGING, public_name)
+        if fingerprint is not None:
+            verify_rpm(STAGING, public_name)
 
     current = [f"{public_name}/{rel}" for rel in staged] + meta_files
     entry = cached if fingerprint is None else {"fingerprint": fingerprint}
@@ -1191,8 +1214,18 @@ def old_matches(old, src):
 # what every tree carries, the retention rule and the swap itself
 
 
+def put_static(rel, data):
+    """Stage a file every tree carries, hardlinking the live copy when it already has the same
+    bytes: a fresh inode would make finish_publish see a change and swap an unchanged tree."""
+    live = os.path.join(LIVE, rel)
+    if os.path.exists(live) and read_bytes(live) == data:
+        link_from_live(rel)
+    else:
+        write_file(stage_path(rel), data)
+
+
 def write_alpine_pubkey(cur):
-    write_file(stage_path("alpine/alpine-keys/volucer.rsa.pub"), read_bytes(ALPINE_PUBKEY))
+    put_static("alpine/alpine-keys/volucer.rsa.pub", read_bytes(ALPINE_PUBKEY))
     cur.add("alpine/alpine-keys/volucer.rsa.pub")
 
 
@@ -1203,7 +1236,7 @@ def carry_static(cur):
         cur.add("index.html")
     else:
         log("WARNING: the live tree has no index.html")
-    write_file(stage_path("volucer.asc"), read_bytes(PUBKEY_PEM))
+    put_static("volucer.asc", read_bytes(PUBKEY_PEM))
     cur.add("volucer.asc")
     write_alpine_pubkey(cur)
 
@@ -1295,9 +1328,16 @@ def finish_publish(cur, state):
         return
     shutil.rmtree(os.path.join(STAGING, ".tmp"))
     fix_ownership(STAGING)
+    new_state = {"generation": state["generation"] + 1, "current": sorted(cur)}
+    root = os.stat(STAGING)
+    write_json(STATE_PENDING, {"live_root": [root.st_dev, root.st_ino], "state": new_state})
     exchange_live_and_staging()
-    write_json(STATE_FILE, {"generation": state["generation"] + 1, "current": sorted(cur)})
-    log(f"published generation {state['generation'] + 1}: {len(cur)} files (+ {len(desired) - len(cur)} previous)")
+    # Record the new generation, then drop the old tree. A crash in between leaves
+    # state.pending for load_state to recover from.
+    write_json(STATE_FILE, new_state)
+    os.unlink(STATE_PENDING)
+    shutil.rmtree(STAGING, ignore_errors=True)
+    log(f"published generation {new_state['generation']}: {len(cur)} files (+ {len(desired) - len(cur)} previous)")
 
 
 def publish_obs(args):
