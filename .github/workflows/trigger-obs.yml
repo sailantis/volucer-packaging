@@ -21,6 +21,8 @@ jobs:
       - name: Trigger OBS rebuilds
         env:
           OBS_TOKEN: ${{ secrets.OBS_TOKEN }}
+          OBS_USER: ${{ secrets.OBS_USER }}
+          OBS_PASSWORD: ${{ secrets.OBS_PASSWORD }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
         run: |
@@ -57,6 +59,7 @@ jobs:
           }
 
           generator_changed=0
+          scripts_changed=0
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
@@ -64,11 +67,12 @@ jobs:
                 pkg=${file#obs/packages/}
                 add "${pkg%%/*}"
                 ;;
-              # The packaging scripts are a BuildRequires of the plugin packages and are rebuilt
-              # from main through their _service; volucer-packaging-scripts is a server-side
-              # tar_scm so the package needs its service run (osc service rr) before a rebuild
-              # picks the new scripts up.
+              # The packaging scripts are a BuildRequires of the plugin packages and are fetched
+              # from main by volucer-packaging-scripts through a server-side tar_scm service.
+              # /trigger/rebuild uses the sources the service produced last time, so the service
+              # has to be run first (below) or the rebuild would use the old scripts.
               scripts/package-plugin.sh|scripts/assemble-distro-sdk.sh)
+                scripts_changed=1
                 add volucer-packaging-scripts volucer-php-plugin
                 ;;
               # gen-pecl.py writes the PECL recipes committed under obs/packages/php-<ext>/, so a
@@ -99,10 +103,33 @@ jobs:
             exit 0
           fi
 
+          project="home:sailantis"
+
+          # volucer-packaging-scripts tracks main through a tar_scm service, and a rebuild does
+          # not re-run it. Run the service and wait for it before triggering the rebuilds: the
+          # trigger token cannot call the source API, so this uses OBS_USER / OBS_PASSWORD.
+          if [ "$scripts_changed" = 1 ]; then
+            if [ -z "${OBS_USER:-}" ] || [ -z "${OBS_PASSWORD:-}" ]; then
+              echo "::error::shared scripts changed, but OBS_USER/OBS_PASSWORD are not set to run the volucer-packaging-scripts service" >&2
+              exit 1
+            fi
+            for cmd in runservice waitservice; do
+              body=$(mktemp)
+              code=$(curl -sS -o "$body" -w '%{http_code}' -X POST \
+                -u "${OBS_USER}:${OBS_PASSWORD}" \
+                "https://api.opensuse.org/source/${project}/volucer-packaging-scripts?cmd=${cmd}")
+              if [ "$code" != "200" ]; then
+                echo "::error::${cmd} for ${project}/volucer-packaging-scripts failed (HTTP $code):" >&2
+                cat "$body" >&2
+                exit 1
+              fi
+            done
+            echo "ran the volucer-packaging-scripts service"
+          fi
+
           # A `rebuild` token is used through /trigger/rebuild, not /source/...?cmd=rebuild.
           # Everything lives in one project, home:sailantis, with one repository per
           # distribution; a package rebuild is requested for every repository.
-          project="home:sailantis"
           failed=0
           for pkg in $pkgs; do
             body=$(mktemp)

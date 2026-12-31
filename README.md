@@ -262,7 +262,10 @@ Keeping the repositories current is therefore our job, and it consists of three 
 `.github/workflows/trigger-obs.yml` triggers only the packages whose recipe under
 `obs/packages/<name>/` changed in the push (plus the plugin packages when a shared packaging
 script changed), because `/trigger/rebuild` rebuilds the current sources and does not re-run
-`_service`: a package nothing touched would otherwise be rebuilt for nothing. `gen-pecl.py`
+`_service`: a package nothing touched would otherwise be rebuilt for nothing. When a shared
+script changed, the workflow first runs the `volucer-packaging-scripts` service through the
+source API (`cmd=runservice`, then `cmd=waitservice`, with `OBS_USER`/`OBS_PASSWORD`) so the
+rebuild fetches the new scripts; the trigger token cannot call that API. `gen-pecl.py`
 writes the PECL recipes into `obs/packages/php-<ext>/`, so running it and committing the output
 triggers exactly the extensions that changed; editing the generator without regenerating logs a
 reminder instead of rebuilding all eleven. A `workflow_dispatch` run triggers everything. The
