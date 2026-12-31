@@ -97,6 +97,24 @@ jobs:
               install -m 755 /src/scripts/assemble-distro-sdk.sh \
                 /src/scripts/package-plugin.sh /work/scripts/
 
+              # The APKBUILDs pin the checksums of the files copied from this checkout (patches,
+              # init scripts, the shared scripts). Recompute them from the copied files, so an
+              # edit to one of them on main cannot fail the build with "sha512sums FAILED".
+              refresh_sums() {
+                apkbuild=$1; shift
+                for d in "$@"; do
+                  for f in "$d"/*; do
+                    [ -f "$f" ] || continue
+                    n=${f##*/}
+                    sum=$(sha512sum "$f" | cut -d" " -f1)
+                    sed -i "s|^[0-9a-f]*  $n\$|$sum  $n|" "$apkbuild"
+                  done
+                done
+              }
+              refresh_sums /work/v3.23/php85-zts/APKBUILD /work/v3.23/php85-zts
+              refresh_sums /work/v3.23/volucer/APKBUILD /work/v3.23/volucer
+              refresh_sums /work/v3.23/volucer-php-plugin/APKBUILD /work/scripts
+
               chown -R builder:builder /work /home/builder
 
               # php85-zts first (volucer-php85-zts depends on its -common), then the server, then
