@@ -20,7 +20,6 @@ case "$src" in
   php8.3-*)     fullver=8.3;     api=20230831 ;;
   *) echo "build.script: unknown source package $src" >&2; exit 1 ;;
 esac
-case "$fullver" in *-zts) ;; esac
 extdir="/usr/lib/php/$api"
 echo "build.script: flavor $fullver (api $api, source $src)"
 

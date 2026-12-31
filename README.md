@@ -9,7 +9,7 @@ This repository is the single home for:
   SLES 16, AlmaLinux/Rocky);
 - Alpine `APKBUILD` recipes and the GitHub Actions workflow that builds APKs for `x86_64` and
   `aarch64`;
-- shared packaging scripts and the target matrix (`targets.yml`);
+- shared packaging scripts and the smoke-test targets (`targets.yml`);
 - smoke tests and package documentation.
 
 Volucer's binary releases remain in `sailantis/volucer`; the plugin source and its build
@@ -341,9 +341,10 @@ threading model and every extension is loaded. The two flavours are found throug
 the plugin directory is `php-8.5` on the RPM NTS package and `php-8.5-nts` on Ubuntu/Debian
 and Alpine.
 
-Adding or dropping a distribution or release is therefore a change to `targets.yml` alone:
+Adding or dropping a release in the smoke test is therefore a change to `targets.yml` alone:
 `releases:` drives the matrix, together with `smoke_repo`/`smoke_image` (templates expanded
-with `{release}`, or per-release mappings such as openSUSE's).
+with `{release}`, or per-release mappings such as openSUSE's). A new distribution or release
+in the repositories also needs its `REPO_MAP` entry in `obs/mirror/volucer-repo-publish.py`.
 
 The workflow runs on a tag and on `workflow_dispatch`; it is not triggered by every push
 because it installs from the mirror, which syncs 15 minutes after OBS publishes. Run it by
@@ -554,7 +555,7 @@ run without network access, so the Rust packages are built this way:
 ## Layout
 
 ```text
-targets.yml                         distro x release x arch x php version x flavour matrix
+targets.yml                         smoke-test targets: distro x release x arch -> repo, image
 scripts/
   assemble-distro-sdk.sh            stage a UnixDevel SDK from a distro's php-config
   package-plugin.sh                 build module/host and assemble a plugin package

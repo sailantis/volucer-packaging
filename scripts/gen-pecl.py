@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate the OBS package directories for the 11 PECL extension modules.
 
-Usage: gen_pecl.py <outdir>
+Usage: gen-pecl.py [outdir]     (run as: scripts/gen-pecl.py obs/packages)
 
 Every extension is one OBS multibuild package with the same four flavors as the `php` package
 (8.5-nts, 8.5-zts, 8.3-nts, 8.3-zts) and builds against those packages.
 
-Per extension directory <outdir>/<name>/:
+Per extension directory <outdir>/php-<name>/:
   _service            download_url of https://pecl.php.net/get/<name>-<ver>.tgz
   _multibuild         the four flavors
   <flavor>.dsc        deb recipe: Source php<v>[-zts]-<name>, DEBTRANSFORM-TAR
@@ -334,7 +334,6 @@ def gen_build_script(p):
         '  php8.3-*)     fullver=8.3;     api=20230831 ;;\n'
         '  *) echo "build.script: unknown source package $src" >&2; exit 1 ;;\n'
         'esac\n'
-        'case "$fullver" in *-zts) ;; esac\n'
         'extdir="/usr/lib/php/$api"\n'
         'echo "build.script: flavor $fullver (api $api, source $src)"\n'
         '\n'
@@ -471,7 +470,7 @@ def gen_thin_spec(p, ver, api, zts):
 
 def main():
     for p in PECLS:
-        d = os.path.join(OUTDIR, p['name'])
+        d = os.path.join(OUTDIR, 'php-' + p['name'])
         write(os.path.join(d, '_service'), gen_service(p))
         write(os.path.join(d, '_multibuild'), gen_multibuild())
         write(os.path.join(d, 'body.inc'), gen_rpm_body(p))
