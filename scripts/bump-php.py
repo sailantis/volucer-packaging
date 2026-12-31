@@ -385,7 +385,11 @@ def main():
         ver_m = re.search(r'^Version:\s*2:\d+\+volucer1-(\d+)$', text, re.MULTILINE)
         if not ver_m:
             die(f'{rel}: unexpected Version line')
-        rev = ver_m.group(1)
+        rev = int(ver_m.group(1))
+        # A Sury packaging revision with the same upstream part still needs a newer package
+        # version, or apt would keep the installed one.
+        if new_base == old_base:
+            rev += 1
         new_ver = f'2:{new_base}+volucer1-{rev}'
         text = replace_once(text, r'^Version:\s*\S+$', f'Version: {new_ver}', rel)
         text = replace_once(text, r'^DEBTRANSFORM-TAR:\s*.*$',
@@ -394,11 +398,11 @@ def main():
 
         rel = 'obs/packages/php-common/debian.changelog'
         entry = (f'php-common ({new_ver}) unstable; urgency=medium\n\n'
-                 f'  * php-common from Ondrej Sury\'s php-defaults ({new_base}), rebuilt by '
+                 f'  * php-common from Ondrej Sury\'s php-defaults ({d["available"]}), rebuilt by '
                  f'Sailantis.\n\n'
                  f' -- {MAINTAINER}  {ddate}\n\n')
         tree.write(rel, entry + tree.read(rel))
-        summary.append(f'php-common: php-defaults {old_base} -> {new_base}')
+        summary.append(f'php-common: php-defaults {d["pinned"]} -> {d["available"]}')
 
     # --- snapshot: follow the Sury tarballs that moved ---
     snap_path = root / SERIES_SNAPSHOT

@@ -145,15 +145,14 @@ def classify(pins, tracked, upstream, sury_cli, sury_defaults, series, alpine_pk
                             'filename': sury_filename(branch, avail) if avail else None}
         plan['sury'][branch] = rows
 
-    pinned_base = pins['defaults'].split('+')[0]
     # php-common stages the Debian 13 (trixie) php-defaults tarball; the other suites differ
-    # only in the top-level directory name (see php-common/_service).
+    # only in the top-level directory name (see php-common/_service). Compare the full version
+    # with the trixie one, so a Sury packaging revision (+1 -> +2) is a change too.
     avail_defaults = sury_defaults.get('13')
-    avail_base = avail_defaults.split('+')[0] if avail_defaults else None
     plan['defaults'] = {
         'pinned': pins['defaults'],
         'available': avail_defaults,
-        'changed': bool(avail_base and avail_base != pinned_base),
+        'changed': bool(avail_defaults and avail_defaults != pins['defaults']),
         'auto': False,
         'filename': defaults_filename(avail_defaults) if avail_defaults else None,
     }
@@ -175,6 +174,9 @@ def classify(pins, tracked, upstream, sury_cli, sury_defaults, series, alpine_pk
         elif not packaged:
             review.append(f'8.5: php.net has {up85["latest"]}, but Sury has not published it '
                           'for all five suites yet')
+        elif s85.get('changed') is None:
+            review.append(f'8.5: Sury\'s patch series for {s85.get("available", "?")} could not '
+                          f'be compared ({s85.get("note", "no snapshot")})')
         else:
             review.append(f'8.5: Sury\'s patch series changed for {s85.get("available", "?")} — '
                           'check whether the fixes are upstream or need copying like 8.3')
@@ -309,16 +311,18 @@ def main():
     series = {branch: series_state(branch, snapshot, sury_cli, series_cache) for branch in tracked}
 
     # --- php-defaults (one tarball serves every suite) ---
-    defaults_base = pins['defaults'].split('+')[0]
+    # The trixie tarball is the one php-common stages, so it is compared on the full version;
+    # the other suites differ only in the OS suffix and are compared on the upstream part.
     defaults_drift = []
-    seen_defaults = set()
     for os_tag, defaults in sury_defaults.items():
         if not defaults:
             continue
-        base = defaults.split('+')[0]
-        if base != defaults_base and (SURIES[os_tag], base) not in seen_defaults:
-            seen_defaults.add((SURIES[os_tag], base))
-            defaults_drift.append((SURIES[os_tag], defaults_base, base, defaults))
+        if os_tag == '13':
+            differs = defaults != pins['defaults']
+        else:
+            differs = defaults.split('+')[0] != pins['defaults'].split('+')[0]
+        if differs:
+            defaults_drift.append((SURIES[os_tag], defaults))
 
     # --- Alpine ZTS pin ---
     alpine_pkgver = None
@@ -384,7 +388,7 @@ def main():
         out.append('All pinned Sury tarballs are current for their suites.')
     if defaults_drift:
         out += ['', '**php-defaults (`php-common`):** pinned ' + pins['defaults'] + '; available: ' +
-                ', '.join(f'{suite} {ver}' for suite, _, _, ver in defaults_drift) +
+                ', '.join(f'{suite} {ver}' for suite, ver in defaults_drift) +
                 '. Bump `obs/packages/php-common/_service` and `php-common.dsc`.']
 
     shown = []
