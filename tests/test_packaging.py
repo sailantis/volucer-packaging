@@ -283,15 +283,17 @@ class BumpReleaseTest(unittest.TestCase):
                  '--root', str(root), '--apk-tarball', str(fake), '--date', '2026-12-31',
                  '--github-output', str(out)], capture_output=True, text=True)
 
-        self.assertEqual(run('v0.10.1').returncode, 0)
-        self.assertIn('>v0.10.1<', (root / 'obs/packages/volucer/_service').read_text())
-        self.assertIn('Version:        0.10.1', (root / 'obs/packages/volucer/volucer.spec').read_text())
-        self.assertIn('pkgver=0.10.1', (root / 'alpine/volucer/APKBUILD').read_text())
-        self.assertIn('  volucer-0.10.1.tar.gz', (root / 'alpine/volucer/APKBUILD').read_text())
+        # Ahead of whatever the repository currently pins, so the test does not
+        # turn into a downgrade check each time the packaging is bumped.
+        self.assertEqual(run('v99.0.0').returncode, 0)
+        self.assertIn('>v99.0.0<', (root / 'obs/packages/volucer/_service').read_text())
+        self.assertIn('Version:        99.0.0', (root / 'obs/packages/volucer/volucer.spec').read_text())
+        self.assertIn('pkgver=99.0.0', (root / 'alpine/volucer/APKBUILD').read_text())
+        self.assertIn('  volucer-99.0.0.tar.gz', (root / 'alpine/volucer/APKBUILD').read_text())
         self.assertIn('changed=true', out.read_text())
 
         out.unlink()
-        self.assertEqual(run('v0.10.1').returncode, 0)  # already pinned
+        self.assertEqual(run('v99.0.0').returncode, 0)  # already pinned
         self.assertIn('changed=false', out.read_text())
 
         self.assertNotEqual(run('v0.10.0').returncode, 0)  # downgrade refused
