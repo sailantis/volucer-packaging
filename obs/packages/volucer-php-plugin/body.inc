@@ -17,7 +17,7 @@ Name:           volucer-php%{php_fullver}
 # carries the plugin's version, not Volucer's. The packages published before the split were
 # 0.10.0~rc.7 with epoch 0; the epoch makes the lower plugin version an upgrade.
 Epoch:          1
-Version:        0.2.0~rc.1
+Version:        0.2.0~rc.2
 Release:        1%{?dist}
 Summary:        Volucer PHP %{php_ver} plugin (%{flavour})
 
@@ -95,6 +95,9 @@ bash /usr/share/volucer-packaging/scripts/package-plugin.sh --src "$PWD" \
 %{_prefix}/lib/volucer/plugins/php-%{php_fullver}
 
 %changelog
+* Fri Jan 01 2027 Sailantis <noreply@sailantis.dev> - 1:0.2.0~rc.2-1
+- Update to 0.2.0-rc.2
+
 * Fri Jan 01 2027 Sailantis <noreply@sailantis.dev> - 1:0.2.0~rc.1-1
 - Update to 0.2.0-rc.1
 
