@@ -17,11 +17,11 @@
 
 # Maintainer: Sailantis <noreply@sailantis.dev>
 pkgname=volucer-php85-nts
-pkgver=0.1.0
+pkgver=0.2.0_rc1
 pkgrel=0
 # apk versions cannot contain a hyphen, and the git tags keep the one before the
 # release candidate number that the version spells with an underscore.
-_plugin_tag=v0.1.0
+_plugin_tag=v0.2.0-rc.1
 _plugin_dir="volucer-php-plugin-${_plugin_tag#v}"
 
 pkgdesc="Volucer PHP 8.5 plugin for Alpine's php85 (NTS)"
@@ -100,7 +100,7 @@ split_zts() {
 }
 
 sha512sums="
-1e3249b2e43f087429d386c4fbd0083e9cf20361afe7d5f2a79d931816220cd157836fa3423f8f9b2d1085bd248f54a357f5893eba0654737446bee9113a1523  volucer-php-plugin-0.1.0.tar.gz
+e1b81549067270ce959172c2fc15daaf5a4e20fe342a3c0f9f63acdb241ec37d348b72c23b2522c9fcca8fe886b2c088207d8c7c33b014e3531ea04a4479edf9  volucer-php-plugin-0.2.0_rc1.tar.gz
 7e5581d2d8a25aae7b8a74ff82ecf6442f5f7a05acdf525956afe7be19130de97b6dcde466cebc14f84c2ad442f5d1162dfa959183b70573c721ed644321df68  assemble-distro-sdk.sh
 b932eabb739ccd9719946339a0ede9f2585ffb85867186e87531f41d0038bf286c8fffde18aeac096575c1c4e7110f8a46b06717993c93c8ed10434ba759763c  package-plugin.sh
 "
