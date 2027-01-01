@@ -11,11 +11,11 @@
 
 # Maintainer: Sailantis <noreply@sailantis.dev>
 pkgname=volucer
-pkgver=0.10.0
+pkgver=0.11.0_rc1
 pkgrel=0
 # apk versions cannot contain a hyphen, and the git tags keep the one before the
 # release candidate number that the version spells with an underscore.
-_volucer_tag=v0.10.0
+_volucer_tag=v0.11.0-rc.1
 _volucer_dir="volucer-${_volucer_tag#v}"
 
 pkgdesc="Cross-platform application server for PHP, Python, Ruby and more"
@@ -66,6 +66,6 @@ package() {
 }
 
 sha512sums="
-f2a4c69fbda77819509d9763d9b18439c7ce8c481a7be607efb7fa8568a0e8290f74a8001af75f485b72e59d84650ccd9138eefb198960637060009bc0b5e29a  volucer-0.10.0.tar.gz
+8cff1eb5ac04cca8de393d127316300300e250a61a882e84d533000fa969775e185530d459aae2bbc745702b9415e36cc703af2247ed6bea0b1dabe7b150b6a1  volucer-0.11.0_rc1.tar.gz
 791f64a11757182e64dc1fbc94e8e9f0b065dd2157518d3de7be54f5934d08dc50e5006fe71af60137dd8c90b56b18e1962fe4ece941dba9b9fce3f4d6e791ec  volucer.initd
 "
