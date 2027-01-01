@@ -48,16 +48,10 @@ case "$FLAVOUR" in zts|nts) ;; *) echo "flavour must be zts or nts" >&2; exit 2 
 if [ -z "$PHP_CONFIG" ]; then
     PHP_CONFIG=$(command -v "php-config${PHP_VERSION:-}" 2>/dev/null || command -v php-config || true)
 fi
-if [ -z "$ENGINE_LINK" ] && [ -n "$PHP_CONFIG" ] && [ -x "$PHP_CONFIG" ]; then
-    # --engine-link makes the package example symlink libphp.so to this path. Only an absolute
-    # path is a real engine location: Alpine's php-config prints the bare soname "libphp.so",
-    # which would produce a self-referencing symlink. Leaving it empty makes the example copy
-    # the SDK's engine into the package directory, so the package owns a real libphp.so.
-    candidate=$("$PHP_CONFIG" --lib-embed 2>/dev/null || true)
-    case "$candidate" in
-        /*) ENGINE_LINK=$candidate ;;
-    esac
-fi
+# libphp.so is copied from the SDK into the package directory. Inferring --engine-link from
+# php-config --lib-embed's absolute path would make the package example symlink it, and Volucer
+# 0.11 refuses symbolic links in a plugin package when it writes and checks SUMS. Callers that
+# pass --engine-link explicitly still get the symlink.
 
 (
     cd "$SRC"
