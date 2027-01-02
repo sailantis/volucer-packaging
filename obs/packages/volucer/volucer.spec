@@ -7,7 +7,7 @@
 %global debug_package %{nil}
 
 Name:           volucer
-Version:        0.11.0~rc.1
+Version:        0.11.0~rc.2
 Release:        1%{?dist}
 Summary:        Cross-platform application server for PHP, Python, Ruby and more
 License:        MIT
@@ -80,6 +80,9 @@ fi
 %dir %{_prefix}/lib/volucer/plugins
 
 %changelog
+* Sat Jan 02 2027 Sailantis <noreply@sailantis.dev> - 0.11.0~rc.2-1
+- Update to 0.11.0-rc.2
+
 * Fri Jan 01 2027 Sailantis <noreply@sailantis.dev> - 0.11.0~rc.1-1
 - Update to 0.11.0-rc.1
 
